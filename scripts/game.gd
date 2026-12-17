@@ -1,63 +1,136 @@
 extends Node2D
-## Jogo de terror em primeira pessoa, estilo point-and-click (Papers Please / Last Report).
-## Cada "sala" é uma tela fixa com áreas clicáveis (hotspots).
-## Para adicionar conteúdo, edite o dicionário ROOMS abaixo.
+## Guarita: janela (visitante), crachá na bancada, monitor (abre o computador) e botões de decisão.
 
-const ROOMS := {
-	"corredor": {
-		"cor": Color("1b1b24"),
-		"entrada": "Você está num corredor escuro. A luz pisca.",
-		"hotspots": [
-			{"rect": Rect2(40, 30, 60, 100), "texto": "A porta está trancada. Há arranhões do lado de dentro.", "ir_para": ""},
-			{"rect": Rect2(220, 30, 60, 100), "texto": "", "ir_para": "sala"},
-		],
-	},
-	"sala": {
-		"cor": Color("241616"),
-		"entrada": "Cheiro de mofo. Algo se mexeu no canto.",
-		"hotspots": [
-			{"rect": Rect2(120, 60, 80, 50), "texto": "Uma mesa velha. Tem um bilhete: 'Não olhe para trás'.", "ir_para": ""},
-			{"rect": Rect2(10, 30, 40, 100), "texto": "", "ir_para": "corredor"},
-		],
-	},
-}
+const JANELA := Rect2(10, 24, 120, 90)
+const CRACHA := Rect2(150, 10, 84, 44)
+const MONITOR := Rect2(150, 62, 90, 56)
+const BTN_LIBERAR := Rect2(256, 40, 56, 24)
+const BTN_NEGAR := Rect2(256, 76, 56, 24)
 
-var sala_atual := ""
 var texto: TextDisplay
+var pc: Computador
+var ocupado := false  # true durante transições (bloqueia decisões)
+var fim := false      # fim do turno: um clique avança o dia
+var _piscar := 0.0
 
 func _ready() -> void:
 	texto = TextDisplay.new()
 	add_child(texto)
-	ir_para_sala("corredor")
+	pc = Computador.new()
+	add_child(pc)
+	GameState.visitante_chegou.connect(_on_visitante_chegou)
+	GameState.decisao_registrada.connect(_on_decisao)
+	GameState.fila_vazia.connect(_on_fim_do_dia)
+	ocupado = true
+	texto.mostrar("Turno da noite. A guarita está silenciosa.")
+	await get_tree().create_timer(2.5).timeout
+	GameState.iniciar_dia()
 
-func ir_para_sala(nome: String) -> void:
-	sala_atual = nome
-	texto.mostrar(ROOMS[nome]["entrada"])
+func _on_visitante_chegou(v: Dictionary) -> void:
+	ocupado = false
+	texto.mostrar(v["fala"])
 	queue_redraw()
 
-func _process(_delta: float) -> void:
-	queue_redraw()  # redesenha para mostrar o destaque ao passar o mouse
+func _on_decisao(liberou: bool, _correta: bool) -> void:
+	ocupado = true
+	var v: Dictionary = GameState.atual
+	texto.mostrar(v["se_liberar"] if liberou else v["se_negar"])
+	queue_redraw()
+	await texto.texto_concluido
+	await get_tree().create_timer(2.5).timeout
+	GameState.chamar_proximo()
+
+func _on_fim_do_dia() -> void:
+	fim = true
+	ocupado = true
+	var final := "Algo entrou esta noite. Você ouve passos no andar de cima."
+	if GameState.erros == 0:
+		final = "Nada passou pela porta que não devia. Por hoje."
+	var rodape := "(clique para o próximo dia)" if GameState.tem_proximo_dia() else "(fim da demo)"
+	texto.mostrar("Fim do turno. Acertos: %d  Erros: %d.\n%s\n%s" % [GameState.acertos, GameState.erros, final, rodape])
+	queue_redraw()
+
+func _proximo_dia() -> void:
+	fim = false
+	GameState.proximo_dia()
+	texto.mostrar("Dia %d. Chegou e-mail novo." % GameState.dia)
+	await get_tree().create_timer(2.5).timeout
+	GameState.iniciar_dia()
+
+func _process(delta: float) -> void:
+	if _piscar <= 0.0 and randf() < 0.005:
+		_piscar = 0.12
+	_piscar = maxf(0.0, _piscar - delta)
+	queue_redraw()
 
 func _draw() -> void:
-	if sala_atual == "":
-		return
-	var sala: Dictionary = ROOMS[sala_atual]
-	draw_rect(Rect2(0, 0, 320, 180), sala["cor"])
+	var fonte := ThemeDB.fallback_font
 	var mouse := get_local_mouse_position()
-	for h in sala["hotspots"]:
-		var r: Rect2 = h["rect"]
-		# Placeholder: troque por sprites/pixel art depois
-		draw_rect(r, Color(1, 1, 1, 0.06))
-		if r.has_point(mouse):
-			draw_rect(r, Color(1, 1, 1, 0.5), false, 1.0)
+	var tem_visitante := not GameState.atual.is_empty() and not ocupado
+	draw_rect(Rect2(0, 0, 320, 180), Color("14141c"))
+
+	# Janela e visitante
+	draw_rect(JANELA, Color("0a0a10"))
+	if tem_visitante:
+		var estranho: bool = GameState.atual["estranho"]
+		var cor := Color("3a3a4a") if not estranho else Color("22222c")
+		draw_circle(Vector2(70, 56), 12 if not estranho else 9, cor)
+		draw_rect(Rect2(50, 68, 40, 46) if not estranho else Rect2(58, 64, 24, 50), cor)
+		if estranho:
+			draw_circle(Vector2(66, 55), 1.5, Color.WHITE)
+			draw_circle(Vector2(74, 55), 1.5, Color.WHITE)
+	draw_rect(JANELA, Color("8a8a9a") if JANELA.has_point(mouse) else Color("4a4a5a"), false, 2.0)
+
+	# Crachá do visitante na bancada
+	if tem_visitante:
+		var ident: Dictionary = GameState.atual["identidade"]
+		draw_rect(CRACHA, Color("d8d2c0") if CRACHA.has_point(mouse) else Color("b8b2a0"))
+		Retrato.desenhar(self, Rect2(CRACHA.position + Vector2(3, 3), Vector2(26, 38)), ident["foto"])
+		draw_string(fonte, CRACHA.position + Vector2(33, 16), ident["nome"], HORIZONTAL_ALIGNMENT_LEFT, 50, 8, Color("20202a"))
+		draw_string(fonte, CRACHA.position + Vector2(33, 28), ident["id"], HORIZONTAL_ALIGNMENT_LEFT, 50, 8, Color("20202a"))
+
+	# Bancada e monitor
+	draw_rect(Rect2(0, 120, 320, 20), Color("2a2018"))
+	draw_rect(MONITOR, Color("202028"))
+	draw_rect(MONITOR.grow(-4), Color("1d4a5a") if MONITOR.has_point(mouse) else Color("123440"))
+	draw_string(fonte, MONITOR.position + Vector2(0, 32), "COMPUTADOR", HORIZONTAL_ALIGNMENT_CENTER, MONITOR.size.x, 8, Color(1, 1, 1, 0.7))
+	if GameState.novos_emails() > 0:
+		draw_circle(MONITOR.position + Vector2(MONITOR.size.x - 7, 7), 3.0, Color("e03030"))
+
+	# Botões
+	_botao(fonte, BTN_LIBERAR, "LIBERAR", Color("1f4a2a"), mouse)
+	_botao(fonte, BTN_NEGAR, "NEGAR", Color("5a1f1f"), mouse)
+
+	# Luz piscando
+	if _piscar > 0.0:
+		draw_rect(Rect2(0, 0, 320, 180), Color(0, 0, 0, 0.7))
+
+func _botao(fonte: Font, r: Rect2, rotulo: String, cor: Color, mouse: Vector2) -> void:
+	draw_rect(r, cor.lightened(0.2) if r.has_point(mouse) else cor)
+	draw_rect(r, Color(1, 1, 1, 0.4), false, 1.0)
+	draw_string(fonte, r.position + Vector2(0, 15), rotulo, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 8)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var pos := get_local_mouse_position()
-		for h in ROOMS[sala_atual]["hotspots"]:
-			if (h["rect"] as Rect2).has_point(pos):
-				if h["ir_para"] != "":
-					ir_para_sala(h["ir_para"])
-				else:
-					texto.mostrar(h["texto"])
-				return
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if texto.esta_digitando():
+		texto.pular()
+		return
+	if fim:
+		if GameState.tem_proximo_dia():
+			_proximo_dia()
+		return
+	if ocupado:
+		return
+	var pos := get_local_mouse_position()
+	if MONITOR.has_point(pos) or (CRACHA.has_point(pos) and not GameState.atual.is_empty()):
+		pc.abrir()
+	elif JANELA.has_point(pos):
+		if GameState.atual.is_empty():
+			texto.mostrar("Ninguém na janela.")
+		else:
+			texto.mostrar(GameState.atual["fala"])
+	elif BTN_LIBERAR.has_point(pos):
+		GameState.decidir(true)
+	elif BTN_NEGAR.has_point(pos):
+		GameState.decidir(false)
