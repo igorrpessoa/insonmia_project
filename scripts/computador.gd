@@ -9,6 +9,8 @@ const APPS := [
 	{"id": "email", "nome": "E-mail", "cor": Color("3ad57b"), "tam": Vector2(258, 124)},
 	{"id": "identidade", "nome": "Identidade", "cor": Color("d53a5a"), "tam": Vector2(200, 88)},
 ]
+const WALLPAPER := "res://art/wallpaper.png"
+const EMAIL := "res://art/app_email.png"
 
 var _area: Control
 var _janelas := {}
@@ -23,7 +25,14 @@ func _ready() -> void:
 	fundo.color = Color("0d2230")
 	fundo.size = Vector2(320, 180)
 	add_child(fundo)
-
+	if ResourceLoader.exists(WALLPAPER):
+		var papel := TextureRect.new()
+		papel.texture = load(WALLPAPER)
+		papel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		papel.stretch_mode = TextureRect.STRETCH_SCALE
+		papel.size = Vector2(320, 180)
+		papel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fundo.add_child(papel)
 	var y := 6.0
 	for app in APPS:
 		_criar_icone(fundo, app, Vector2(2, y))
