@@ -12,30 +12,31 @@ var _desloc := Vector2.ZERO
 
 func montar(titulo: String, tamanho: Vector2) -> void:
 	size = tamanho
-	var badge_background := StyleBoxFlat.new()
-	badge_background.bg_color = Color("1c2630")
-	badge_background.border_color = Color("b45f06")
-	badge_background.set_border_width_all(1)
-	add_theme_stylebox_override("panel", badge_background)
+	var estilo := StyleBoxFlat.new()
+	estilo.bg_color = Color("1c2630")
+	estilo.border_color = Color("4a8aa8")
+	estilo.set_border_width_all(1)
+	add_theme_stylebox_override("panel", estilo)
 
-	var window_bar := ColorRect.new()
-	window_bar.color = Color("b45f06")
-	window_bar.size = Vector2(tamanho.x, ALTURA_BARRA)
-	window_bar.gui_input.connect(_on_barra_input)
-	add_child(window_bar)
+	var barra := ColorRect.new()
+	barra.color = Color("2d6a8a")
+	barra.size = Vector2(tamanho.x, ALTURA_BARRA)
+	barra.gui_input.connect(_on_barra_input)
+	add_child(barra)
 
 	var lbl := Label.new()
+	lbl.add_theme_font_size_override("font_size", 8)
 	lbl.text = titulo
 	lbl.position = Vector2(3, 0)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	window_bar.add_child(lbl)
+	barra.add_child(lbl)
 
 	var x := ColorRect.new()
 	x.color = Color("a03030")
 	x.size = Vector2(10, 10)
 	x.position = Vector2(tamanho.x - 12, 1)
 	x.gui_input.connect(_on_fechar_input)
-	window_bar.add_child(x)
+	barra.add_child(x)
 	var lx := Label.new()
 	lx.add_theme_font_size_override("font_size", 8)
 	lx.text = "x"

@@ -1,21 +1,20 @@
 class_name Computador
 extends CanvasLayer
+## Desktop do computador. Cada ícone abre uma janela que pode ser movida, sobreposta e fechada.
 
 signal saiu
 
-const APPS := [
-	{"id": "funcionarios", "nome": "Funcionários", "cor": Color("3a7bd5"), "tam": Vector2(258, 124)},
-	{"id": "documentos", "nome": "Documentos", "cor": Color("d5a53a"), "tam": Vector2(258, 124)},
-	{"id": "email", "nome": "E-mail", "cor": Color("3ad57b"), "tam": Vector2(258, 124)},
-	{"id": "identidade", "nome": "Identidade", "cor": Color("d53a5a"), "tam": Vector2(200, 88)},
-]
 const WALLPAPER := "res://art/wallpaper.png"
-const EMAIL := "res://art/app_email.png"
+
+const REG := preload("res://scripts/apps/registro.gd")
+const CELULA_LARGURA := 56.0
+const AREA_ALTURA := 164.0
 
 var _area: Control
 var _janelas := {}
 var _lbl_dia: Label
 var _numero_visto := 0
+var _x_janelas := 62.0
 
 func _ready() -> void:
 	layer = 5
@@ -25,6 +24,7 @@ func _ready() -> void:
 	fundo.color = Color("0d2230")
 	fundo.size = Vector2(320, 180)
 	add_child(fundo)
+
 	if ResourceLoader.exists(WALLPAPER):
 		var papel := TextureRect.new()
 		papel.texture = load(WALLPAPER)
@@ -33,10 +33,18 @@ func _ready() -> void:
 		papel.size = Vector2(320, 180)
 		papel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fundo.add_child(papel)
-	var y := 6.0
-	for app in APPS:
-		_criar_icone(fundo, app, Vector2(2, y))
-		y += 38.0
+
+	# Ícones em coluna; quando não cabem, seguem para a próxima coluna.
+	var x := 2.0
+	var y := 4.0
+	for app in REG.APPS:
+		var icone := _criar_icone(fundo, app, Vector2(x, y))
+		if y > 4.0 and y + icone.size.y > AREA_ALTURA:
+			x += CELULA_LARGURA + 2.0
+			y = 4.0
+			icone.position = Vector2(x, y)
+		y += icone.size.y + 6.0
+	_x_janelas = x + CELULA_LARGURA + 4.0
 
 	_area = Control.new()
 	_area.size = Vector2(320, 164)
@@ -80,17 +88,17 @@ func abrir_app(id: String) -> void:
 	if _janelas.has(id):
 		_area.move_child(_janelas[id], -1)
 		return
-	var info: Dictionary = {}
-	for a in APPS:
-		if a["id"] == id:
-			info = a
+	var info: Dictionary = REG.buscar(id)
+	if info.is_empty():
+		push_warning("App não registrado: " + id)
+		return
 	var j := JanelaApp.new()
 	j.montar(info["nome"], info["tam"])
 	var c = _criar_conteudo(id)
 	c.construir(j.conteudo.size)
 	j.conteudo.add_child(c)
 	var n := _janelas.size()
-	var pos := Vector2(62 + 8 * n, 10 + 10 * n)
+	var pos := Vector2(_x_janelas + 8 * n, 10 + 10 * n)
 	pos.x = minf(pos.x, _area.size.x - j.size.x)
 	pos.y = minf(pos.y, _area.size.y - j.size.y)
 	j.position = pos
@@ -99,11 +107,7 @@ func abrir_app(id: String) -> void:
 	_janelas[id] = j
 
 func _criar_conteudo(id: String) -> Control:
-	match id:
-		"funcionarios": return AppFuncionarios.new()
-		"documentos": return AppDocumentos.new()
-		"email": return AppEmail.new()
-	return AppIdentidade.new()
+	return REG.buscar(id)["script"].new()
 
 func _on_fechada(_janela: JanelaApp, id: String) -> void:
 	_janelas.erase(id)
@@ -124,18 +128,37 @@ func _input(event: InputEvent) -> void:
 				_area.move_child(j, -1)
 				break
 
-func _criar_icone(pai: Control, app: Dictionary, pos: Vector2) -> void:
-	var b := _botao("", pos, Vector2(56, 34), Color(1, 1, 1, 0.0), abrir_app.bind(app["id"]))
-	var quadrado := ColorRect.new()
-	quadrado.color = app["cor"]
-	quadrado.position = Vector2(18, 3)
-	quadrado.size = Vector2(20, 14)
-	quadrado.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(quadrado)
-	var nome := _rotulo(app["nome"], Vector2(0, 19), Vector2(56, 12))
+## Cria o ícone do app. Usa o PNG de res://art/icons/<id>.png; se não existir, um quadrado colorido.
+func _criar_icone(pai: Control, app: Dictionary, pos: Vector2) -> ColorRect:
+	var tex: Texture2D = null
+	var caminho: String = REG.caminho_icone(app)
+	if ResourceLoader.exists(caminho):
+		tex = load(caminho)
+	var tam_icone := tex.get_size() if tex else Vector2(20, 14)
+	var largura := maxf(CELULA_LARGURA, tam_icone.x + 4.0)
+	var b := _botao("", pos, Vector2(largura, tam_icone.y + 18.0), Color(1, 1, 1, 0.0), abrir_app.bind(app["id"]))
+	var figura: Control
+	if tex:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		figura = tr
+	else:
+		var cr := ColorRect.new()
+		cr.color = app["cor"]
+		figura = cr
+	figura.position = Vector2((largura - tam_icone.x) * 0.5, 2)
+	figura.size = tam_icone
+	figura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(figura)
+	var nome := _rotulo(app["nome"], Vector2(0, tam_icone.y + 4.0), Vector2(largura, 12))
 	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Sombra escura para o nome continuar legível sobre qualquer wallpaper.
+	nome.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	nome.add_theme_constant_override("shadow_offset_x", 1)
+	nome.add_theme_constant_override("shadow_offset_y", 1)
 	b.add_child(nome)
 	pai.add_child(b)
+	return b
 
 ## Rótulos fora da árvore calculam o tamanho mínimo com a fonte padrão (16px).
 ## Por isso o tamanho desejado fica em meta e é aplicado em _corrigir_rotulos(), já na árvore.
