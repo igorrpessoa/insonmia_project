@@ -3,7 +3,7 @@ extends RefCounted
 ## Os IDs dos funcionários NÃO ficam aqui: são sorteados a cada jogo novo (ver gerador.gd).
 
 # --- Sistema de dias --------------------------------------------------------
-const DIAS_TOTAL := 3
+const DIAS_TOTAL := 4
 const ALEATORIAS_MIN := 2          # além dos 3 "regulares", entram de 2 a 4 pessoas sorteadas por dia
 const ALEATORIAS_MAX := 4
 const CHANCE_ENTRAR := 0.5         # chance de cada pessoa do dia dever entrar
@@ -16,20 +16,61 @@ const TIPOS_FALHA := ["id", "nascimento", "cargo", "foto"]
 ## "visita": false  -> consta no cadastro, mas nunca aparece na guarita.
 ## "falas": falas próprias; sem elas, usa FALAS_GENERICAS.
 const FUNCIONARIOS_BASE := [
-	{"nome": "Marta Souza", "cargo": "Contadora", "nascimento": "12/05/1984", "foto": {"pele": "e0b48c", "cabelo": "5a3418", "estilo": 1}, "regular": true,
-		"falas": ["Boa noite. Marta Souza, vim para a auditoria na Contabilidade.", "Marta, da Contabilidade. Fechamento do mês, vou demorar."]},
-	{"nome": "Renato Alves", "cargo": "Analista de TI", "nascimento": "03/11/1991", "foto": {"pele": "c68a5e", "cabelo": "111111", "estilo": 0}, "regular": true,
-		"falas": ["Renato, da TI. Vim atualizar os servidores.", "Boa noite. Preciso reiniciar uns servidores, rapidinho."]},
-	{"nome": "Carlos Dias", "cargo": "Auxiliar de Logística", "nascimento": "22/08/1979", "foto": {"pele": "e0b48c", "cabelo": "9a9a9a", "estilo": 2}, "regular": true,
-		"falas": ["Carlos, da Logística. Esqueci uma coisa na minha mesa. Rapidinho.", "Boa noite. Carlos Dias, vou conferir o estoque."]},
-	{"nome": "Ana Lima", "cargo": "Técnica de Manutenção", "nascimento": "29/02/1988", "foto": {"pele": "8a5a3c", "cabelo": "111111", "estilo": 1}},
-	{"nome": "Paulo Nunes", "cargo": "Analista Financeiro", "nascimento": "17/09/1993", "foto": {"pele": "f0c8a0", "cabelo": "d9b36a", "estilo": 0}},
-	{"nome": "Bruno Teixeira", "cargo": "Gerente de Operações", "nascimento": "09/07/1975", "foto": {"pele": "d9a37a", "cabelo": "9a9a9a", "estilo": 0}},
-	{"nome": "Sônia Reis", "cargo": "Recursos Humanos", "nascimento": "14/12/1982", "foto": {"pele": "b97a56", "cabelo": "8a3a1a", "estilo": 1}},
-	{"nome": "Letícia Moraes", "cargo": "Analista de Compras", "nascimento": "03/03/1996", "foto": {"pele": "f0c8a0", "cabelo": "b02a1a", "estilo": 1}},
-	{"nome": "Otávio Ramos", "cargo": "Almoxarife", "nascimento": "25/10/1969", "foto": {"pele": "c68a5e", "cabelo": "9a9a9a", "estilo": 2}},
-	{"nome": "Camila Duarte", "cargo": "Advogada", "nascimento": "18/06/1990", "foto": {"pele": "d9a37a", "cabelo": "5a3418", "estilo": 1}},
-	{"nome": "Fábio Cardoso", "cargo": "Vigilante Noturno", "nascimento": "07/01/1985", "foto": {"pele": "8a5a3c", "cabelo": "111111", "estilo": 0}},
+	{"nome": "Guarda John", "regular": true, "ameaca": false,
+		"falas": ["Boa noite garoto.
+		Bem vindo a guarita da UBI. Relaxa, o trabalho é uma moleza.
+		Valide as informações dos funcionários e deixe-os entrar. Caso as informações não estejam corretas, barre-os.
+		A gente não costuma ter muita gente passando por aqui por que é o turno da noite.
+		Tenho certeza que você vai se dar bem.
+		Nos falamos mais tarde.",
+		"Fala garoto.
+		Você ouviu aqueles barulhos ontem? Eu jurava ter ouvido um estrondo vindo do prédio principal.
+		Eu até hoje não sei o que esse pessoal faz tanto lá dentro durante a noite.
+		Mas não sou pago pra isso não é mesmo?
+		Continue o bom trabalho! Nos vemos depois.",
+		"Boa noite. Desculpe o desanimo, mas não dormi nada esta noite.
+		Eu estou tendo esses pesadelos esquisitos. Pessoas morrendo, gente gritando.
+		Parece que a cada dia que venho pra cá eles pioram. Eu preciso arrumar outro emprego.
+		Espero que esteja bem garoto. Acho que vocês jovens são mais resistentes a esse tipo de coisa.
+		Vou te dar uma dica. Não fique aqui até mais tarde. Coisas esquisitas costumam acontecer.
+		Espero te ajudar. Nos vemos amanhã.",
+		"Fuja. Fuja. Fuja. Fuja.
+		A sua hora logo vai chegar.
+		Não consigo mais. Não vou conseguir.
+		Você tem que nos salvar!
+		Por favor..."]},
+	{"nome": "Ethan Walker", "cargo": "Analista de TI", "nascimento": "03/11/1991", "foto": {"pele": "c68a5e", "cabelo": "111111", "estilo": 0}, "regular": true, "ameaca": false,
+		"falas": ["Fala chefia. Vim atualizar os servidores.
+		Você é novo por aqui? O outro cara já me conhecia. Era gente boa, mas meio esquisito.
+		Não foi por nada que acabou daquele jeito.", 
+		"Boa noite! Os servidores cairam, DE NOVO.
+		Sabe como é né, eles não vivem sem mim!",
+		"Fala amigão!
+		Ouviu os rumores? Dizem que CEO enlouqueceu e se suicidou ontem.
+		Esse prédio me dá arrepios, mas trabalho é trabalho não é mesmo.",
+		"Opa boa noite.
+		Vim pro meu último dia. Consegui um emprego em outra empresa! Eles pagam menos, mas pelo menos é de dia.
+		Eu confesso que não aguentava mais trabalhar aqui.
+		Quer uma dica? Saia enquanto é tempo. Já vi muita gente ter um fim trágico por esses corredores."]},
+	{"nome": "Olivia Smith", "cargo": "Auxiliar de Logística", "nascimento": "22/08/1979", "foto": {"pele": "e0b48c", "cabelo": "9a9a9a", "estilo": 2}, "regular": true, "ameaca": false,
+		"falas": ["Olá boa noite! Eu sou a Olivia, muito prazer! 
+		Esqueci uma pasta com uns documentos importantes na minha mesa.
+		Tem como liberar pra mim?", 
+		"Boa noite. Eu de novo!
+		Me chamaram pra resolver os problemas com uma carga. Muito estranho, nunca tinham me chamado tão tarde assim."]},
+	{"nome": "Ana Williams", "cargo": "Técnica de Manutenção", "nascimento": "29/02/1988", "foto": {"pele": "8a5a3c", "cabelo": "111111", "estilo": 1}},
+	{"nome": "Paul Jackson", "cargo": "Analista Financeiro", "nascimento": "17/09/1993", "foto": {"pele": "f0c8a0", "cabelo": "d9b36a", "estilo": 0},
+	"ameaca": true, "falas":["Olá, boa noite.
+	Eu fui chamado de última hora.","Deixe me entrar. Eu preciso entrar.",
+	"Eu estou aqui pra te ajudar. Você não vê isso?",
+	"HA HA HA HA HA HA HA"]},
+	{"nome": "Bruno Miller", "cargo": "Gerente de Operações", "nascimento": "09/07/1975", "foto": {"pele": "d9a37a", "cabelo": "9a9a9a", "estilo": 0}},
+	{"nome": "Sonia Stone", "cargo": "Recursos Humanos", "nascimento": "14/12/1982", "foto": {"pele": "b97a56", "cabelo": "8a3a1a", "estilo": 1}},
+	{"nome": "Leticia Cox", "cargo": "Analista de Compras", "nascimento": "03/03/1996", "foto": {"pele": "f0c8a0", "cabelo": "b02a1a", "estilo": 1}},
+	{"nome": "Anderson Ray", "cargo": "Almoxarife", "nascimento": "25/10/1969", "foto": {"pele": "c68a5e", "cabelo": "9a9a9a", "estilo": 2}},
+	{"nome": "Camila Goodman", "cargo": "Advogada", "nascimento": "18/06/1990", "foto": {"pele": "d9a37a", "cabelo": "5a3418", "estilo": 1}},
+	{"nome": "Giorgio Giovana", "cargo": "Reparos Gerais", "nascimento": "16/04/1985", "foto": {"pele": "8a5a3c", "cabelo": "111111", "estilo": 0},
+	"falas": ["Olá boa noite. Estou aqui para fazer alguns reparos noturnos. Prometo que consigo consertar qualquer coisa!"]},
 	{"nome": "Vera Lacerda", "cargo": "Assistente Adm.", "nascimento": "30/09/1972", "foto": {"pele": "e0b48c", "cabelo": "e8e8e8", "estilo": 1}},
 	{"nome": "Heitor Gomes", "cargo": "Engenheiro de Dados", "nascimento": "11/04/1998", "foto": {"pele": "c68a5e", "cabelo": "5a3418", "estilo": 0}},
 	{"nome": "Júlia Matos", "cargo": "Estagiária de TI", "nascimento": "21/07/2001", "foto": {"pele": "f0c8a0", "cabelo": "8a3a1a", "estilo": 1}},
