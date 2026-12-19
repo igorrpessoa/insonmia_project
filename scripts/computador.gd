@@ -8,7 +8,9 @@ const WALLPAPER := "res://art/wallpaper.png"
 
 const REG := preload("res://scripts/apps/registro.gd")
 const CELULA_LARGURA := 56.0
-const AREA_ALTURA := 164.0
+const TELA := preload("res://scripts/tela.gd")
+const BARRA_ALTURA := 16.0
+const AREA_ALTURA := TELA.ALTURA - BARRA_ALTURA
 
 var _area: Control
 var _janelas := {}
@@ -22,7 +24,7 @@ func _ready() -> void:
 
 	var fundo := ColorRect.new()
 	fundo.color = Color("0d2230")
-	fundo.size = Vector2(320, 180)
+	fundo.size = TELA.TAMANHO
 	add_child(fundo)
 
 	if ResourceLoader.exists(WALLPAPER):
@@ -30,7 +32,7 @@ func _ready() -> void:
 		papel.texture = load(WALLPAPER)
 		papel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		papel.stretch_mode = TextureRect.STRETCH_SCALE
-		papel.size = Vector2(320, 180)
+		papel.size = TELA.TAMANHO
 		papel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fundo.add_child(papel)
 
@@ -47,18 +49,18 @@ func _ready() -> void:
 	_x_janelas = x + CELULA_LARGURA + 4.0
 
 	_area = Control.new()
-	_area.size = Vector2(320, 164)
+	_area.size = Vector2(TELA.LARGURA, AREA_ALTURA)
 	_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fundo.add_child(_area)
 
 	var barra := ColorRect.new()
 	barra.color = Color("081620")
-	barra.position = Vector2(0, 164)
-	barra.size = Vector2(320, 16)
+	barra.position = Vector2(0, AREA_ALTURA)
+	barra.size = Vector2(TELA.LARGURA, BARRA_ALTURA)
 	fundo.add_child(barra)
 	_lbl_dia = _rotulo("Dia 1", Vector2(4, 2))
 	barra.add_child(_lbl_dia)
-	barra.add_child(_botao("Sair", Vector2(282, 2), Vector2(34, 12), Color("5a1f1f"), fechar))
+	barra.add_child(_botao("Sair", Vector2(TELA.LARGURA - 38, 2), Vector2(34, 12), Color("5a1f1f"), fechar))
 	_corrigir_rotulos(fundo)
 
 func _corrigir_rotulos(raiz: Node) -> void:

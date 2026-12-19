@@ -13,11 +13,11 @@ extends RefCounted
 
 const APPS := [
 	{
-		"id": "funcionarios", "icone": "res://art/app_employee.png", "nome": "Funcionários", "tam": Vector2(258, 124), "cor": Color("3a7bd5"),
+		"id": "funcionarios", "icone": "res://art/app_employee.png", "nome": "Funcionários", "tam": Vector2(280, 124), "cor": Color("3a7bd5"),
 		"script": preload("res://scripts/apps/app_funcionarios.gd"),
 	},
 	{
-		"id": "documentos", "icone": "res://art/app_documents.png", "nome": "Documentos", "tam": Vector2(258, 124), "cor": Color("d5a53a"),
+		"id": "documentos", "icone": "res://art/app_documents.png", "nome": "Documentos", "tam": Vector2(258, 140), "cor": Color("d5a53a"),
 		"script": preload("res://scripts/apps/app_documentos.gd"),
 	},
 	{

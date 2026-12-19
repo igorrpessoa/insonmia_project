@@ -5,8 +5,10 @@ extends CanvasLayer
 
 signal texto_concluido
 
-@export var posicao := Vector2(8, 140)
-@export var tamanho := Vector2(304, 36)
+const TELA := preload("res://scripts/tela.gd")
+
+@export var posicao := Vector2(8, TELA.ALTURA - 40)
+@export var tamanho := Vector2(TELA.LARGURA - 16, 36)
 @export var tamanho_fonte := 8
 @export var segundos_por_caractere := 0.03
 

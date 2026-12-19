@@ -14,7 +14,9 @@ func construir(tam: Vector2) -> void:
 	size = tam
 	for d in DADOS.DOCUMENTOS:
 		_arquivos.append({"nome": d["nome"], "tipo": "texto", "conteudo": d["conteudo"]})
-	for f in DADOS.FUNCIONARIOS:
+	var cadastro: Array = GameState.funcionarios.duplicate()
+	cadastro.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["id"] < b["id"])
+	for f in cadastro:
 		_arquivos.append({"nome": "%s.png" % f["id"], "tipo": "foto", "foto": f["foto"], "legenda": "%s\n%s" % [f["nome"], f["id"]]})
 
 	_lista = ItemList.new()

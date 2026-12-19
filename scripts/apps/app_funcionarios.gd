@@ -10,8 +10,8 @@ var _lista: Array = []
 
 func construir(tam: Vector2) -> void:
 	size = tam
-	_lista = (DADOS.FUNCIONARIOS as Array).duplicate()
-	_lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["id"] < b["id"])
+	_lista = GameState.funcionarios.duplicate()
+	_lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["nome"] < b["nome"])
 
 	_filtro = LineEdit.new()
 	_filtro.placeholder_text = "Filtrar..."
@@ -35,7 +35,7 @@ func construir(tam: Vector2) -> void:
 	_tree.add_theme_constant_override("inner_item_margin_right", 1)
 	_tree.add_theme_constant_override("h_separation", 2)
 	var titulos := ["ID", "Nome", "Cargo", "Nasc."]
-	var larguras := [30, 62, 98, 48]
+	var larguras := [42, 64, 98, 50]
 	for i in 4:
 		_tree.set_column_title(i, titulos[i])
 		_tree.set_column_custom_minimum_width(i, larguras[i])

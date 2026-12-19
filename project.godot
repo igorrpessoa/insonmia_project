@@ -11,29 +11,22 @@ config_version=5
 [application]
 
 config/name="Jogo de Terror"
-run/main_scene="res://main.tscn"
+run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.3")
 
 [autoload]
 
 GameState="*res://scripts/game_state.gd"
+Opcoes="*res://scripts/opcoes.gd"
 
 [display]
 
-window/size/viewport_width=320
-window/size/viewport_height=180
-window/size/window_width_override=1280
-window/size/window_height_override=720
+window/size/viewport_width=480
+window/size/viewport_height=270
+window/size/window_width_override=1440
+window/size/window_height_override=810
 window/stretch/mode="viewport"
 window/stretch/scale_mode="integer"
-
-[gui]
-
-theme/default_theme_scale=0.5
-theme/custom_font="res://fonts/Silkscreen/Silkscreen-Regular.ttf"
-theme/default_font_antialiasing=0
-theme/default_font_hinting=0
-theme/default_font_subpixel_positioning=0
 
 [rendering]
 
