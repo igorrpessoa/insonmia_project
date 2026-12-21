@@ -16,16 +16,17 @@ func _draw() -> void:
 	draw_portrait(self, Rect2(Vector2.ZERO, size), photo)
 
 ## Draws a photo on any CanvasItem (call it from inside that item's _draw).
-static func draw_portrait(canvas: CanvasItem, area: Rect2, photo_data: Dictionary) -> void:
-	canvas.draw_rect(area, Color("56687a"))
+## alpha < 1 draws it translucent (used while a visitor fades in or out).
+static func draw_portrait(canvas: CanvasItem, area: Rect2, photo_data: Dictionary, alpha := 1.0) -> void:
+	canvas.draw_rect(area, _faded(Color("56687a"), alpha))
 	if photo_data.is_empty():
 		return
 	if photo_data.get("blank", false):
-		canvas.draw_rect(area.grow(-area.size.x * 0.15), Color("2a3238"))
+		canvas.draw_rect(area.grow(-area.size.x * 0.15), _faded(Color("2a3238"), alpha))
 		return
-	var skin := Color(str(photo_data.get("skin", "e0b48c")))
-	var hair := Color(str(photo_data.get("hair", "222222")))
-	var clothes := Color(str(photo_data.get("clothes", "2a3a5a")))
+	var skin := _faded(Color(str(photo_data.get("skin", "e0b48c"))), alpha)
+	var hair := _faded(Color(str(photo_data.get("hair", "222222"))), alpha)
+	var clothes := _faded(Color(str(photo_data.get("clothes", "2a3a5a"))), alpha)
 	var style: int = photo_data.get("style", 0)
 	var center_x := area.position.x + area.size.x * 0.5
 	var head_y := area.position.y + area.size.y * 0.42
@@ -42,7 +43,10 @@ static func draw_portrait(canvas: CanvasItem, area: Rect2, photo_data: Dictionar
 		face_y = head_y + head_radius * 0.28
 	canvas.draw_circle(Vector2(center_x, face_y), head_radius * (0.92 if style != 2 else 1.0), skin)
 	# eyes and mouth
-	var eye_color := Color("1a1a1a")
+	var eye_color := _faded(Color("1a1a1a"), alpha)
 	canvas.draw_rect(Rect2(center_x - head_radius * 0.45 - 0.7, face_y - head_radius * 0.05, 1.4, 1.4), eye_color)
 	canvas.draw_rect(Rect2(center_x + head_radius * 0.45 - 0.7, face_y - head_radius * 0.05, 1.4, 1.4), eye_color)
-	canvas.draw_line(Vector2(center_x - head_radius * 0.25, face_y + head_radius * 0.5), Vector2(center_x + head_radius * 0.25, face_y + head_radius * 0.5), Color("5a2a2a"), 1.0)
+	canvas.draw_line(Vector2(center_x - head_radius * 0.25, face_y + head_radius * 0.5), Vector2(center_x + head_radius * 0.25, face_y + head_radius * 0.5), _faded(Color("5a2a2a"), alpha), 1.0)
+
+static func _faded(color: Color, alpha: float) -> Color:
+	return Color(color.r, color.g, color.b, color.a * alpha)

@@ -57,7 +57,7 @@ func new_game(new_seed := 0) -> void:
 
 ## Decides the whole queue of the day (who comes, who should enter, the flaws) and calls the first visitor.
 func start_day() -> void:
-	todays_visitors = GENERATOR.generate_day(rng, people, appearance_counts)
+	todays_visitors = GENERATOR.generate_day(rng, people, appearance_counts, day)
 	queue = todays_visitors.duplicate(true)
 	day_correct = 0
 	day_mistakes = 0
@@ -68,11 +68,14 @@ func start_day() -> void:
 
 func _print_queue() -> void:
 	print("--- Day %d (seed %d) ---" % [day, seed_value])
-	for visitor in todays_visitors:
+	for position in todays_visitors.size():
+		var visitor: Dictionary = todays_visitors[position]
 		var verdict := "TALK ONLY"
 		if visitor["requires_decision"]:
 			verdict = "ALLOW" if visitor["should_enter"] else "DENY"
-		print("  %s | %s | flaws: %s%s" % [visitor["name"], verdict, visitor["flaws"], " | THREAT" if visitor["is_threat"] else ""])
+		print("  #%d %s | %s | flaws: %s%s%s" % [position + 1, visitor["name"], verdict, visitor["flaws"],
+			" | THREAT" if visitor["is_threat"] else "",
+			" | fixed at %d" % visitor["queue_position"] if visitor["queue_position"] > 0 else ""])
 
 func has_next_day() -> bool:
 	return day < GAME_DATA.TOTAL_DAYS

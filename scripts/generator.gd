@@ -52,6 +52,7 @@ static func generate_people(rng: RandomNumberGenerator) -> Array:
 				id = generate_id(rng)
 			used_ids.append(id)
 			person["id"] = id
+		person["roster_index"] = people.size()  # order in game_data.gd; breaks ties between fixed positions
 		people.append(person)
 	return people
 
@@ -138,10 +139,10 @@ static func shuffle(rng: RandomNumberGenerator, items: Array) -> void:
 static func pick_random(rng: RandomNumberGenerator, items: Array) -> String:
 	return items[rng.randi_range(0, items.size() - 1)]
 
-## Decides, right at the start of the day: who shows up, who should be let in and what is wrong
-## with each forged ID. appearance_counts (name -> times seen so far) is updated, so each person's
-## dialogue advances every time they appear.
-static func generate_day(rng: RandomNumberGenerator, people: Array, appearance_counts: Dictionary) -> Array:
+## Decides, right at the start of the day: who shows up, who should be let in, what is wrong
+## with each forged ID and in which order they arrive. appearance_counts (name -> times seen so far)
+## is updated, so each person's dialogue advances every time they appear.
+static func generate_day(rng: RandomNumberGenerator, people: Array, appearance_counts: Dictionary, day: int) -> Array:
 	var regulars: Array = people.filter(func(person: Dictionary) -> bool: return person.get("regular", false))
 	var pool: Array = people.filter(func(person: Dictionary) -> bool:
 		return person.get("can_visit", true) and not person.get("regular", false))
@@ -163,9 +164,56 @@ static func generate_day(rng: RandomNumberGenerator, people: Array, appearance_c
 
 	var queue: Array = []
 	for i in chosen.size():
-		queue.append(_create_visitor(rng, chosen[i], should_enter[i], appearance_counts))
+		queue.append(_create_visitor(rng, chosen[i], should_enter[i], appearance_counts, day))
 	shuffle(rng, queue)
+	_apply_fixed_positions(queue)
 	return queue
+
+## Where this person must stand in the queue on the given day (1 = first, 3 = third...),
+## or 0 if they have no fixed position that day. In game_data.gd it is a map {day: position}.
+static func fixed_position_for_day(person: Dictionary, day: int) -> int:
+	var positions: Dictionary = person.get("queue_position", {})
+	var position := int(positions.get(day, 0))
+	if position < 0:
+		push_warning("%s: queue_position for day %d must be 1 or more (got %d); ignoring it" % [person["name"], day, position])
+		return 0
+	return position
+
+## Puts the people with a fixed position for the day in their spots; everyone else keeps the
+## (shuffled) order and fills the remaining spots.
+## - A position past the end of the queue means "last".
+## - If two people want the same spot, the one listed first in game_data.gd keeps it and the
+##   other takes the nearest free spot after it (or before it, if there is none after).
+static func _apply_fixed_positions(queue: Array) -> void:
+	var count := queue.size()
+	var pinned: Array = queue.filter(func(visitor: Dictionary) -> bool: return visitor["queue_position"] > 0)
+	var free: Array = queue.filter(func(visitor: Dictionary) -> bool: return visitor["queue_position"] <= 0)
+	pinned.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["queue_position"] != b["queue_position"]:
+			return a["queue_position"] < b["queue_position"]
+		return a["roster_index"] < b["roster_index"])
+	var slots: Array = []
+	slots.resize(count)
+	slots.fill(null)
+	for visitor in pinned:
+		var wanted_slot := clampi(visitor["queue_position"] - 1, 0, count - 1)
+		slots[_nearest_free_slot(slots, wanted_slot)] = visitor
+	var next_free_visitor := 0
+	for slot in count:
+		if slots[slot] == null:
+			slots[slot] = free[next_free_visitor]
+			next_free_visitor += 1
+	queue.clear()
+	queue.append_array(slots)
+
+static func _nearest_free_slot(slots: Array, wanted_slot: int) -> int:
+	for slot in range(wanted_slot, slots.size()):
+		if slots[slot] == null:
+			return slot
+	for slot in range(wanted_slot - 1, -1, -1):
+		if slots[slot] == null:
+			return slot
+	return -1
 
 ## Every day has at least one person who should enter and one who should not
 ## (only counting people who actually need a decision).
@@ -185,7 +233,7 @@ static func _ensure_both_outcomes(rng: RandomNumberGenerator, chosen: Array, sho
 		if not others.is_empty():
 			should_enter[others[rng.randi_range(0, others.size() - 1)]] = false
 
-static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, should_enter: bool, appearance_counts: Dictionary) -> Dictionary:
+static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, should_enter: bool, appearance_counts: Dictionary, day: int) -> Dictionary:
 	var name: String = person["name"]
 	var visitor := {
 		"name": name,
@@ -194,6 +242,9 @@ static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, shou
 		"should_enter": false,
 		"flaws": [],
 		"is_threat": person.get("threat", false),
+		"queue_position": fixed_position_for_day(person, day),
+		"roster_index": person.get("roster_index", 0),
+		"sprite": person.get("sprite", ""),
 		"uncanny": false,
 		"outcome_if_allowed": "",
 		"outcome_if_denied": "",

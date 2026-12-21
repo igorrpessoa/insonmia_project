@@ -21,12 +21,19 @@ const FLAW_TYPES := ["id", "birth_date", "job_title", "photo"]
 ##   regular     true -> shows up every day
 ##   threat      true -> when this person shows up, their ID ALWAYS has an incorrect field
 ##   can_visit   false -> listed in the database but never shows up at the booth
+##   queue_position  optional {day: position}: where this person must stand in that day's queue
+##               (1 = first, 3 = third...). Days that are not listed keep the random order. A position
+##               past the end of the queue means "last". If two people want the same spot, the one
+##               listed first here keeps it and the other takes the nearest free spot.
+##               e.g. {1: 1, 2: 1, 4: 3} = first on days 1 and 2, third on day 4, random on day 3.
+##   sprite      optional path of the character's art (e.g. "res://art/guard.png"), drawn in the booth
+##               window. Without it, a generic silhouette is drawn. The booth window is 120x120 px.
 ##   lines       dialogue, in the order the person appears: first appearance uses lines[0], the
 ##               second lines[1], and so on (the last one repeats). Each line break inside a
 ##               string starts a new sentence in the text box. No lines -> GENERIC_LINES.
 ## photo.style: 0 short hair, 1 long hair, 2 bald.
 const PEOPLE := [
-	{"name": "Guarda John", "regular": true, "threat": false,
+	{"name": "Guarda John", "regular": true, "threat": false, "queue_position": {1: 1, 2: 1, 3: 1, 4: 1}, "sprite": "res://art/guard.png",
 		"lines": ["Boa noite garoto.
 		Bem vindo a guarita da UBI. Relaxa, o trabalho é uma moleza.
 		Valide as informações dos funcionários e deixe-os entrar. Caso as informações não estejam corretas, barre-os.

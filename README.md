@@ -29,6 +29,13 @@ so decisions only become possible after everything was read. A blinking arrow me
 - Everyone else has a 50% chance of being valid. Someone who must be denied has 1 or 2 **flaws**:
   wrong ID, impossible birth date, wrong job title or a different photo (`FLAW_TYPES`).
 - Every day has at least one person who should enter and one who should not.
+- **Fixed queue positions:** a person can have `"queue_position": {day: position}` (1 = first, 3 = third...).
+  The guard is `{1: 1, 2: 1, 3: 1, 4: 1}`: first on every day. Days that are not listed keep the random order.
+  A position past the end means "last"; if two people want the same spot, the one listed first in `game_data.gd`
+  keeps it and the other takes the nearest free spot.
+- Visitors **fade in** when they arrive (the dialogue starts once they are fully visible) and **fade out** when they
+  leave: right after a decision, or when a talk-only visitor is dismissed. Decisions are blocked during the fade-in
+  (`FADE_SECONDS` in `scripts/game.gd`).
 - A person **without** `job_title`, `birth_date` and `photo` (like "Guarda John") has no ID card and is not in the
   database: they only talk, then leave when you press a button. They need no decision and do not count in the score.
 - Dialogue (`"lines"`) is played **in order of appearance**: the first time a person shows up they say `lines[0]`,
@@ -50,6 +57,9 @@ Settings: **Fullscreen** (F11 anywhere), **Window size** (exact multiples of 480
   Text drawn from code (`draw_string`) takes the font from `scripts/game_fonts.gd`.
 
 ## Art
+- Character art: set `"sprite": "res://art/<file>.png"` on a person in `scripts/data/game_data.gd`. It is drawn at its
+  real size, centered at the bottom of the booth window (120x120 px), and fades in/out like the silhouette. Without a
+  sprite, a generic silhouette is drawn.
 - `res://art/wallpaper.png`: computer wallpaper, screen sized (480x270; the bottom 16 px are under the taskbar).
 - App icons: the path of each one is the `icon` field in `scripts/apps/registry.gd`. Any size works.
   Without the PNG, a colored square is shown. Use the **2D Pixel** import preset for PNGs.

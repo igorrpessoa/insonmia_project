@@ -19,10 +19,12 @@ const FUNCIONARIOS_BASE := [
 	{"nome": "Guarda John", "regular": true, "ameaca": false,
 		"falas": ["Boa noite garoto.
 		Bem vindo a guarita da UBI. Relaxa, o trabalho é uma moleza.
-		Valide as informações dos funcionários e deixe-os entrar. Caso as informações não estejam corretas, barre-os.
-		A gente não costuma ter muita gente passando por aqui por que é o turno da noite.
-		Tenho certeza que você vai se dar bem.
-		Nos falamos mais tarde.",
+		Aqui o trabalho é fácil!
+		Confira os dados dos funcionários e aprove a entrada deles caso esteja tudo certo.
+		Se não, negue e mande os embora. Mas fique esperto, tem muita gente que tenta entrar aqui sem a credenciais corretas.
+		Você pode conferir os dados usando o computador. Ali temos as informações de todos os funcionários.
+		A gente não costuma ter muita gente passando por aqui por que é o turno da noite, então fique tranquilo.
+		Tenho certeza que você vai se dar bem. Nos falamos mais tarde.",
 		"Fala garoto.
 		Você ouviu aqueles barulhos ontem? Eu jurava ter ouvido um estrondo vindo do prédio principal.
 		Eu até hoje não sei o que esse pessoal faz tanto lá dentro durante a noite.

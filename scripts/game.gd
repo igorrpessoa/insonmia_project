@@ -9,14 +9,17 @@ const MAIN_MENU_SCENE := "res://menu.tscn"
 ## The booth was drawn in 320x180. BOOTH_ORIGIN centers it on the current screen, leaving room around
 ## it for new elements. Feel free to move the rectangles below.
 const BOOTH_ORIGIN := Vector2((SCREEN.WIDTH - 320) / 2, (SCREEN.HEIGHT - 180) / 2)
-const WINDOW_RECT := Rect2(10, 24, 120, 90)
+const WINDOW_RECT := Rect2(10, 0, 120, 120)
 const ID_CARD_RECT := Rect2(150, 10, 84, 44)
 const MONITOR_RECT := Rect2(150, 62, 90, 56)
 const ALLOW_BUTTON_RECT := Rect2(256, 40, 56, 24)
 const DENY_BUTTON_RECT := Rect2(256, 76, 56, 24)
 
 const MESSAGE_PAUSE_SECONDS := 2.5
-const VISITOR_LEAVES_SECONDS := 0.8
+## How long a visitor takes to fade in when they arrive and to fade out when they leave.
+const FADE_SECONDS := 0.5
+## Pause after a talk-only visitor has faded out, before the next one arrives.
+const GAP_BETWEEN_VISITORS_SECONDS := 0.3
 
 enum Hotspot { NONE, WINDOW, ID_CARD, MONITOR, ALLOW_BUTTON, DENY_BUTTON }
 
@@ -26,7 +29,11 @@ var computer: Computer
 var is_busy := false
 ## True after the last visitor of the day: the next press starts the next day.
 var is_day_over := false
+## 0 = invisible, 1 = fully visible. Animated by _fade_visitor() and used when drawing the visitor.
+var visitor_alpha := 0.0
+var _fade_tween: Tween
 var _flicker_time_left := 0.0
+var _sprite_cache := {}  # path -> Texture2D (or null when the file does not exist)
 
 func _ready() -> void:
 	text_display = TextDisplay.new()
@@ -45,13 +52,21 @@ func _ready() -> void:
 	GameState.start_day()
 
 func _on_visitor_arrived(visitor: Dictionary) -> void:
+	# The visitor fades in first; the dialogue only starts once they are fully there.
+	# Decisions stay blocked meanwhile.
+	is_busy = true
+	text_display.clear()
+	visitor_alpha = 0.0
+	_fade_visitor(1.0)
+	queue_redraw()
+	await get_tree().create_timer(FADE_SECONDS, false).timeout
 	is_busy = false
 	text_display.show_text(visitor["dialogue"], not visitor["requires_decision"])
-	queue_redraw()
 
 func _on_decision_recorded(allowed: bool, _was_correct: bool) -> void:
 	is_busy = true
 	var visitor := GameState.current_visitor
+	_fade_visitor(0.0)  # the visitor leaves while the outcome text plays
 	text_display.show_text(visitor["outcome_if_allowed"] if allowed else visitor["outcome_if_denied"])
 	queue_redraw()
 	await text_display.text_finished
@@ -77,13 +92,30 @@ func _start_next_day() -> void:
 	await get_tree().create_timer(MESSAGE_PAUSE_SECONDS, false).timeout
 	GameState.start_day()
 
-## A visitor who only talks (no ID card, no decision) walks away.
+## A visitor who only talks (no ID card, no decision) fades out and walks away.
 func _dismiss_talk_only_visitor() -> void:
 	is_busy = true
 	text_display.clear()
+	_fade_visitor(0.0)
 	queue_redraw()
-	await get_tree().create_timer(VISITOR_LEAVES_SECONDS, false).timeout
+	await get_tree().create_timer(FADE_SECONDS + GAP_BETWEEN_VISITORS_SECONDS, false).timeout
 	GameState.call_next_visitor()
+
+## Animates visitor_alpha to target_alpha (1 = fade in, 0 = fade out).
+func _fade_visitor(target_alpha: float) -> void:
+	if _fade_tween:
+		_fade_tween.kill()
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(self, "visitor_alpha", target_alpha, FADE_SECONDS)
+
+## The character's art (the "sprite" field in game_data.gd), or null if it has none / the file is missing.
+func _sprite_for(visitor: Dictionary) -> Texture2D:
+	var path: String = visitor.get("sprite", "")
+	if path.is_empty():
+		return null
+	if not _sprite_cache.has(path):
+		_sprite_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _sprite_cache[path]
 
 func _process(delta: float) -> void:
 	if _flicker_time_left <= 0.0 and randf() < 0.005:
@@ -95,7 +127,7 @@ func _draw() -> void:
 	var font := GAME_FONTS.REGULAR
 	var mouse_position := get_local_mouse_position() - BOOTH_ORIGIN
 	var visitor := GameState.current_visitor
-	var is_visitor_visible := not visitor.is_empty() and not is_busy
+	var is_visitor_visible := not visitor.is_empty() and visitor_alpha > 0.0
 	draw_rect(Rect2(Vector2.ZERO, SCREEN.SIZE), Color("14141c"))
 	draw_rect(Rect2(0, BOOTH_ORIGIN.y + 120, SCREEN.WIDTH, 20), Color("2a2018"))  # desk
 	draw_set_transform(BOOTH_ORIGIN)
@@ -103,22 +135,37 @@ func _draw() -> void:
 	# Window and visitor
 	draw_rect(WINDOW_RECT, Color("0a0a10"))
 	if is_visitor_visible:
-		var is_uncanny: bool = visitor["uncanny"]
-		var silhouette_color := Color("22222c") if is_uncanny else Color("3a3a4a")
-		draw_circle(Vector2(70, 56), 9 if is_uncanny else 12, silhouette_color)
-		draw_rect(Rect2(58, 64, 24, 50) if is_uncanny else Rect2(50, 68, 40, 46), silhouette_color)
-		if is_uncanny:
-			draw_circle(Vector2(66, 55), 1.5, Color.WHITE)
-			draw_circle(Vector2(74, 55), 1.5, Color.WHITE)
+		var sprite := _sprite_for(visitor)
+		if sprite:
+			# Character art: drawn at its real size, centered at the bottom of the window.
+			var sprite_position := Vector2(WINDOW_RECT.position.x + (WINDOW_RECT.size.x - sprite.get_width()) / 2.0, WINDOW_RECT.end.y - sprite.get_height())
+			draw_texture(sprite, sprite_position, Color(1, 1, 1, visitor_alpha))
+		else:
+			# Generic silhouette (for characters without art), standing on the bottom edge of the window.
+			var is_uncanny: bool = visitor["uncanny"]
+			var silhouette_color := Color("22222c") if is_uncanny else Color("3a3a4a")
+			silhouette_color.a = visitor_alpha
+			var center_x := WINDOW_RECT.position.x + WINDOW_RECT.size.x / 2.0
+			var head_radius := 9.0 if is_uncanny else 14.0
+			var body_rect := Rect2(center_x - 12, WINDOW_RECT.end.y - 62, 24, 62) if is_uncanny \
+				else Rect2(center_x - 24, WINDOW_RECT.end.y - 52, 48, 52)
+			var head_center := Vector2(center_x, body_rect.position.y - head_radius + 2.0)
+			draw_circle(head_center, head_radius, silhouette_color)
+			draw_rect(body_rect, silhouette_color)
+			if is_uncanny:
+				draw_circle(head_center + Vector2(-4, -1), 1.5, Color(1, 1, 1, visitor_alpha))
+				draw_circle(head_center + Vector2(4, -1), 1.5, Color(1, 1, 1, visitor_alpha))
 	draw_rect(WINDOW_RECT, Color("8a8a9a") if WINDOW_RECT.has_point(mouse_position) else Color("4a4a5a"), false, 2.0)
 
-	# Visitor's ID card on the desk (talk-only visitors have none)
+	# Visitor's ID card on the desk (talk-only visitors have none). It fades with the visitor.
 	if is_visitor_visible and visitor.has("identity"):
 		var identity: Dictionary = visitor["identity"]
-		var ink := Color("20202a")
+		var ink := Color(0.125, 0.125, 0.165, visitor_alpha)
+		var card_color := Color("d8d2c0") if ID_CARD_RECT.has_point(mouse_position) else Color("b8b2a0")
+		card_color.a = visitor_alpha
 		var text_origin := ID_CARD_RECT.position + Vector2(33, 0)
-		draw_rect(ID_CARD_RECT, Color("d8d2c0") if ID_CARD_RECT.has_point(mouse_position) else Color("b8b2a0"))
-		Portrait.draw_portrait(self, Rect2(ID_CARD_RECT.position + Vector2(3, 3), Vector2(26, 38)), identity["photo"])
+		draw_rect(ID_CARD_RECT, card_color)
+		Portrait.draw_portrait(self, Rect2(ID_CARD_RECT.position + Vector2(3, 3), Vector2(26, 38)), identity["photo"], visitor_alpha)
 		# The name takes two lines (first name / the rest) so it fits next to the photo.
 		var name_parts: PackedStringArray = (identity["name"] as String).split(" ", false, 1)
 		draw_string(font, text_origin + Vector2(0, 15), name_parts[0], HORIZONTAL_ALIGNMENT_LEFT, 48, GAME_FONTS.BASE_SIZE, ink)
