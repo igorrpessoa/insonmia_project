@@ -1,47 +1,48 @@
 class_name AppEmail
 extends Control
-## App E-mail: caixa de entrada que ganha mensagens novas a cada dia.
+## E-mail app: an inbox that receives new messages every day.
 
-const DADOS := preload("res://scripts/data/dados.gd")
+const GAME_DATA := preload("res://scripts/data/game_data.gd")
+const MESSAGE_LIST_WIDTH := 108
 
-var _lista: ItemList
-var _corpo: Label
-var _indices: Array = []
+var _message_list: ItemList
+var _body_label: Label
+var _email_indices: Array = []
 
-func construir(tam: Vector2) -> void:
-	size = tam
-	_lista = ItemList.new()
-	_lista.size = Vector2(88, tam.y)
-	_lista.add_theme_font_size_override("font_size", 8)
-	_lista.item_selected.connect(_on_item)
-	add_child(_lista)
+func build(window_size: Vector2) -> void:
+	size = window_size
+	_message_list = ItemList.new()
+	_message_list.size = Vector2(MESSAGE_LIST_WIDTH, window_size.y)
+	_message_list.item_selected.connect(_on_message_selected)
+	add_child(_message_list)
 
-	_corpo = Label.new()
-	_corpo.position = Vector2(94, 2)
-	_corpo.size = Vector2(tam.x - 98, tam.y - 4)
-	_corpo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_corpo.add_theme_font_size_override("font_size", 8)
-	_corpo.add_theme_constant_override("line_spacing", 0)
-	add_child(_corpo)
-	atualizar()
+	var body_x := MESSAGE_LIST_WIDTH + 6
+	_body_label = Label.new()
+	_body_label.position = Vector2(body_x, 2)
+	_body_label.size = Vector2(window_size.x - body_x - 4, window_size.y - 4)
+	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body_label.add_theme_constant_override("line_spacing", 0)
+	add_child(_body_label)
+	refresh()
 
-func atualizar() -> void:
-	_lista.clear()
-	_indices = GameState.emails_visiveis()
-	for i in _indices:
-		_lista.add_item(_rotulo(i))
-	if _indices.is_empty():
-		_corpo.text = "Caixa de entrada vazia."
-	elif _corpo.text.is_empty():
-		_corpo.text = "Selecione um e-mail."
+func refresh() -> void:
+	_message_list.clear()
+	_email_indices = GameState.visible_email_indices()
+	for email_index in _email_indices:
+		_message_list.add_item(_list_caption(email_index))
+	if _email_indices.is_empty():
+		_body_label.text = "Caixa de entrada vazia."
+	elif _body_label.text.is_empty():
+		_body_label.text = "Selecione um e-mail."
 
-func _rotulo(i: int) -> String:
-	var marca := "  " if GameState.email_lido(i) else "* "
-	return marca + (DADOS.EMAILS[i]["assunto"] as String)
+## Unread messages are marked with a "*".
+func _list_caption(email_index: int) -> String:
+	var marker := "  " if GameState.is_email_read(email_index) else "* "
+	return marker + (GAME_DATA.EMAILS[email_index]["subject"] as String)
 
-func _on_item(pos: int) -> void:
-	var i: int = _indices[pos]
-	var e: Dictionary = DADOS.EMAILS[i]
-	GameState.ler_email(i)
-	_lista.set_item_text(pos, _rotulo(i))
-	_corpo.text = "De: %s\nDia %d\n\n%s" % [e["de"], e["dia"], e["corpo"]]
+func _on_message_selected(list_position: int) -> void:
+	var email_index: int = _email_indices[list_position]
+	var email: Dictionary = GAME_DATA.EMAILS[email_index]
+	GameState.mark_email_read(email_index)
+	_message_list.set_item_text(list_position, _list_caption(email_index))
+	_body_label.text = "De: %s\nDia %d\n\n%s" % [email["from"], email["day"], email["body"]]

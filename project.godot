@@ -17,7 +17,7 @@ config/features=PackedStringArray("4.3")
 [autoload]
 
 GameState="*res://scripts/game_state.gd"
-Opcoes="*res://scripts/opcoes.gd"
+GameSettings="*res://scripts/game_settings.gd"
 
 [display]
 
@@ -27,6 +27,10 @@ window/size/window_width_override=1440
 window/size/window_height_override=810
 window/stretch/mode="viewport"
 window/stretch/scale_mode="integer"
+
+[gui]
+
+theme/custom="res://theme/game_theme.tres"
 
 [rendering]
 

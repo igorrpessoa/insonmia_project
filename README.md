@@ -1,76 +1,76 @@
 # Jogo de Terror (Godot 4)
-1. Instale o Godot 4.3+ (https://godotengine.org).
-2. No Project Manager, clique em Importar e escolha o project.godot.
-3. Aperte F5 para rodar.
 
-## Menu e configurações
-O jogo abre num menu (Novo jogo, Configurações, Sair), com mouse ou teclado (setas/W/S, Enter, ESC volta).
-Em Configurações: **Tela cheia** (também F11 a qualquer momento), **Janela** (tamanho como múltiplo exato de 480x270:
-2x, 3x, 4x... só aparecem os que cabem no seu monitor; em janela isso elimina as bordas) e **Escala**:
-- *Pixel perfeito*: cada pixel do jogo vira um quadrado exato (pode sobrar borda preta). É o padrão.
-- *Preencher a tela*: ocupa o máximo da tela, mas alguns pixels ficam maiores que outros.
-Embaixo dos botões aparece a escala e a borda resultantes. As escolhas são salvas em `user://config.cfg` (autoload `Opcoes`, em `scripts/opcoes.gd`).
+A first-person horror game about a night-shift security guard. Visitors show up at the booth window,
+and you decide who gets in by checking their ID card against the computer's database.
+Code, comments and file names are in English; everything the player reads is in Portuguese.
 
-## Pausa
-**ESC** na guarita abre o menu de pausa (Continuar, Configurações, Sair para o menu) e congela a partida.
-ESC de novo continua. Dentro do computador, o ESC só fecha o PC. O progresso ainda não é salvo.
+## Running
+1. Install Godot 4.3+ (https://godotengine.org).
+2. In the Project Manager, click Import and pick `project.godot`.
+3. Press F5.
 
-## Dias e visitantes
-O jogo tem **3 dias**. Todo dia aparecem os **3 regulares** (Marta, Renato e Carlos) mais 2 a 4 pessoas sorteadas do cadastro.
-No começo de cada dia, o jogo já define a fila inteira: quem vem, quem **deve entrar** (50% de chance cada) e,
-para quem não deve, 1 ou 2 **falhas** no documento: ID incorreto, data de nascimento impossível, cargo incorreto ou foto diferente.
-Todo dia tem pelo menos uma pessoa que entra e uma que não. Em modo debug, a fila do dia aparece no Output.
-Os IDs seguem o formato letra + 3 números + 2 letras (ex.: K482QX) e são sorteados a cada jogo novo.
-Tudo é configurável no topo de `scripts/data/dados.gd` (dias, chances, tipos de falha) e a lógica fica em `scripts/gerador.gd`.
+## How to play
+A visitor appears at the window (left) and leaves an ID card on the desk.
+Click the **monitor** (or the card) to open the computer and check the ID against the database:
+**ID, job title, birth date and photo**. Then click **LIBERAR** (allow) or **NEGAR** (deny).
+A red dot on the monitor means unread e-mail. After the last visitor of the day, press a button to start the next day.
 
-## Como funciona
-Você é o segurança da guarita no turno da noite. Um visitante chega na janela (esquerda) e deixa o crachá na bancada.
-Clique no **monitor** (ou no crachá) para abrir o computador e **valide a identidade** com os dados dele:
-foto, ID, cargo e data de nascimento. Depois clique em **LIBERAR** ou **NEGAR**.
-Um ponto vermelho no monitor indica e-mail novo. Ao fim do turno, clique para começar o próximo dia.
+### Reading dialogue
+Every line break in a piece of dialogue starts a new sentence, and the text box starts over.
+The sentence is typed out normally. **Press any button** (mouse or keyboard, except ESC) to show it
+completely; press again to start the next sentence. While there is unread text, presses only advance the text,
+so decisions only become possible after everything was read. A blinking arrow means "press to continue".
 
-## Computador
-Área de trabalho com ícones. Cada app abre uma janela que só pode ser **movida** (arraste a barra de título)
-e **fechada** (x). Janelas se sobrepõem; clicar em uma a traz para a frente. ESC ou "Sair" volta à guarita.
-- **Funcionários**: ID, nome, cargo e nascimento (com filtro)
-- **Documentos**: textos e fotos cadastrais (arquivos F-xxxx.png)
-- **E-mail**: caixa de entrada que ganha mensagens novas a cada dia
-- **Identidade**: o crachá apresentado pelo visitante atual
+## Days and visitors
+- **4 days** (`TOTAL_DAYS` in `scripts/data/game_data.gd`).
+- Every day the **regulars** show up (people with `"regular": true`), plus 2 to 4 random people from the roster.
+- At the start of each day the whole queue is decided: who comes, who should be let in, and what is wrong with each forged ID.
+- A person with `"threat": true` **always** has an incorrect field when they show up (they must be denied).
+- Everyone else has a 50% chance of being valid. Someone who must be denied has 1 or 2 **flaws**:
+  wrong ID, impossible birth date, wrong job title or a different photo (`FLAW_TYPES`).
+- Every day has at least one person who should enter and one who should not.
+- A person **without** `job_title`, `birth_date` and `photo` (like "Guarda John") has no ID card and is not in the
+  database: they only talk, then leave when you press a button. They need no decision and do not count in the score.
+- Dialogue (`"lines"`) is played **in order of appearance**: the first time a person shows up they say `lines[0]`,
+  the second time `lines[1]`, and so on (the last line repeats). People without lines get a generic one.
+- IDs follow letter + 3 digits + 2 letters (e.g. `K482QX`) and are generated for every new game.
+- In debug builds the day's queue is printed to the Output panel. `GameState.new_game(12345)` replays a game with a fixed seed.
 
-## Resolução
-O jogo roda em **480x270** (escala inteira: 3x numa janela 1440x810, 4x em tela cheia 1080p).
-Fica tudo em `scripts/tela.gd`; para trocar, altere lá e em Project Settings > Display > Window.
-A cena da guarita foi desenhada em 320x180 e fica centralizada (`ORIGEM` em `game.gd`), sobrando espaço em volta.
+## Menus and settings
+The game opens on a main menu (New game, Settings, Quit). **ESC** in the booth opens the pause menu
+(Continue, Settings, Quit to menu) and freezes the game. Inside the computer, ESC only closes the computer.
+Settings: **Fullscreen** (F11 anywhere), **Window size** (exact multiples of 480x270 that fit your monitor) and
+**Scaling** (*pixel perfect* or *fill the screen*). Choices are saved to `user://config.cfg`.
 
-## Arte
-- `res://art/wallpaper.png`: papel de parede do computador, do tamanho da tela (480x270; os 16 px de baixo ficam sob a barra de tarefas). Se tiver outro tamanho, é esticado.
-- Ícones dos apps: o caminho de cada um fica no campo `icone` de `scripts/apps/registro.gd`
-  (hoje `res://art/app_employee.png`, `app_documents.png`, `app_email.png`, `app_id_card.png`).
-  Se o campo `icone` for omitido, o padrão é `res://art/icons/<id>.png`. Sem PNG, aparece um quadrado colorido.
-  Qualquer tamanho serve (hoje 20x14); o nome do app aparece embaixo, com sombra para ler em qualquer fundo.
-- Nas importações de PNG, use o preset **2D Pixel**. Os arquivos `.pixil` são os originais do Pixilart.
+## Resolution and font
+- The game runs at **480x270**. It lives in `scripts/screen.gd`; to change it, edit that file and
+  Project Settings > Display > Window.
+- The font is **Silkscreen** (`fonts/Silkscreen`), applied project-wide by `theme/game_theme.tres`
+  (Project Settings > GUI > Theme > Custom). It must be used at size 8 or multiples of 8.
+  Text drawn from code (`draw_string`) takes the font from `scripts/game_fonts.gd`.
 
-## Como adicionar um app novo
-1. Copie `scripts/apps/app_modelo.gd` para `scripts/apps/app_<nome>.gd` e escreva o conteúdo em `construir(tam)`.
-   (`atualizar()` é opcional e roda toda vez que o computador abre.)
-2. Em `scripts/apps/registro.gd`, adicione uma entrada na lista `APPS` (id, icone, nome, tam, cor, script).
-3. Coloque o ícone em `res://art/` e informe o caminho no campo `icone` da entrada (ou use `res://art/icons/<id>.png`).
-Pronto: o ícone aparece sozinho e a janela já pode ser movida, sobreposta e fechada.
+## Art
+- `res://art/wallpaper.png`: computer wallpaper, screen sized (480x270; the bottom 16 px are under the taskbar).
+- App icons: the path of each one is the `icon` field in `scripts/apps/registry.gd`. Any size works.
+  Without the PNG, a colored square is shown. Use the **2D Pixel** import preset for PNGs.
 
-## Estrutura
-- scripts/menu.gd + menu.tscn: menu inicial (cena de abertura do projeto)
-- scripts/menu_pausa.gd: menu de pausa (ESC)
-- scripts/painel_opcoes.gd: painel de configurações, usado no menu inicial e na pausa
-- scripts/nav_botoes.gd, scripts/ui_pixel.gd: navegação por teclado e funções para montar menus
-- scripts/opcoes.gd: autoload Opcoes (tela cheia, tamanho da janela e escala)
-- scripts/botao_pixel.gd: botão reutilizável
-- scripts/game.gd: a guarita
-- scripts/computador.gd: desktop (ícones, janelas, barra de tarefas)
-- scripts/janela_app.gd: janela (mover/fechar)
-- scripts/apps/registro.gd: lista de apps do computador
-- scripts/apps/app_*.gd: conteúdo de cada app; app_modelo.gd é o modelo para novos
-- scripts/retrato.gd: foto desenhada por código (troque por imagens reais depois)
-- scripts/game_state.gd: autoload GameState (dia, fila, e-mails lidos, placar)
-- scripts/gerador.gd: sorteia IDs, falhas e a fila de cada dia (com semente)
-- scripts/data/dados.gd: configuração dos dias, cadastro base, documentos, e-mails e textos
-- scripts/text_display.gd: caixa de texto com máquina de escrever
+## Adding an app
+1. Copy `scripts/apps/app_template.gd` to `scripts/apps/app_<name>.gd` and build the content in `build(window_size)`.
+   (`refresh()` is optional and runs every time the computer opens.)
+2. Add one entry to `APPS` in `scripts/apps/registry.gd` (id, icon, name, size, color, script).
+3. Put the icon in `res://art/` and set its path in the entry's `icon` field.
+
+The icon appears by itself, and the window can already be moved, overlapped and closed.
+
+## Project structure
+- `scripts/game.gd`: the booth (window, ID card, monitor, buttons, input)
+- `scripts/text_display.gd`: typewriter text box with sentence-by-sentence reading
+- `scripts/game_state.gd`: autoload `GameState` (day, queue, visitors, e-mails, score)
+- `scripts/generator.gd`: IDs, flaws and each day's queue (seeded)
+- `scripts/data/game_data.gd`: configuration, roster, documents, e-mails and texts
+- `scripts/computer.gd`, `scripts/app_window.gd`, `scripts/apps/`: the desktop, its windows and apps
+- `scripts/portrait.gd`: ID photo drawn from code (placeholder)
+- `scripts/main_menu.gd`, `scripts/pause_menu.gd`, `scripts/settings_panel.gd`: menus
+- `scripts/pixel_button.gd`, `scripts/pixel_ui.gd`, `scripts/button_navigator.gd`: reusable menu pieces
+- `scripts/game_settings.gd`: autoload `GameSettings` (fullscreen, window size, scaling)
+- `scripts/screen.gd`, `scripts/game_fonts.gd`: resolution and fonts

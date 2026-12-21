@@ -1,117 +1,127 @@
 extends Node
-## Autoload "GameState": dia, fila de visitantes, visitante atual, e-mails lidos e placar.
+## Autoload "GameState": day, visitor queue, current visitor, read e-mails and score.
 
-signal visitante_chegou(visitante: Dictionary)
-signal decisao_registrada(liberou: bool, correta: bool)
-signal fila_vazia
+signal visitor_arrived(visitor: Dictionary)
+signal decision_recorded(allowed: bool, was_correct: bool)
+signal queue_emptied
 
-const DADOS := preload("res://scripts/data/dados.gd")
-const GERADOR := preload("res://scripts/gerador.gd")
+const GAME_DATA := preload("res://scripts/data/game_data.gd")
+const GENERATOR := preload("res://scripts/generator.gd")
 
-var dia := 1
-var fila: Array = []
-var atual: Dictionary = {}
-var numero_visitante := 0
-var aguardando_decisao := false
-var acertos := 0
-var erros := 0
-var acertos_dia := 0
-var erros_dia := 0
-## Cadastro de funcionários do jogo atual (com IDs sorteados) e a fila definida para o dia.
-var funcionarios: Array = []
-var visitantes_do_dia: Array = []
-var semente := 0
+var day := 1
+var queue: Array = []
+var current_visitor: Dictionary = {}
+var visitor_number := 0
+var awaiting_decision := false
+var total_correct := 0
+var total_mistakes := 0
+var day_correct := 0
+var day_mistakes := 0
+## Everyone in the game (including people without an ID card).
+var people: Array = []
+## Only people with an ID card: the database shown on the computer.
+var employees: Array = []
+## The full queue chosen at the start of the current day.
+var todays_visitors: Array = []
+var seed_value := 0
 var rng := RandomNumberGenerator.new()
-var _emails_lidos: Array = []
+## How many times each person has appeared so far (name -> count). Drives sequential dialogue.
+var appearance_counts: Dictionary = {}
+var _read_email_indices: Array = []
 
 func _ready() -> void:
-	reiniciar()
+	new_game()
 
-## Zera tudo para um jogo novo (chamado pelo menu). Sorteia os IDs do cadastro.
-## Passe uma semente para reproduzir um jogo; sem ela, sorteia uma nova.
-func reiniciar(nova_semente := 0) -> void:
-	dia = 1
-	fila = []
-	atual = {}
-	visitantes_do_dia = []
-	numero_visitante = 0
-	aguardando_decisao = false
-	acertos = 0
-	erros = 0
-	acertos_dia = 0
-	erros_dia = 0
-	_emails_lidos.clear()
-	if nova_semente == 0:
+## Resets everything for a new game (called by the main menu) and generates the employee IDs.
+## Pass a seed to reproduce a game; without one a new seed is picked.
+func new_game(new_seed := 0) -> void:
+	day = 1
+	queue = []
+	current_visitor = {}
+	todays_visitors = []
+	visitor_number = 0
+	awaiting_decision = false
+	total_correct = 0
+	total_mistakes = 0
+	day_correct = 0
+	day_mistakes = 0
+	appearance_counts = {}
+	_read_email_indices.clear()
+	if new_seed == 0:
 		rng.randomize()
 	else:
-		rng.seed = nova_semente
-	semente = rng.seed
-	funcionarios = GERADOR.gerar_funcionarios(rng)
+		rng.seed = new_seed
+	seed_value = rng.seed
+	people = GENERATOR.generate_people(rng)
+	employees = people.filter(func(person: Dictionary) -> bool: return GENERATOR.has_identity(person))
 
-## Define a fila do dia por inteiro (quem vem, quem deve entrar e as falhas) e chama o primeiro.
-func iniciar_dia() -> void:
-	visitantes_do_dia = GERADOR.gerar_dia(rng, funcionarios)
-	fila = visitantes_do_dia.duplicate(true)
-	acertos_dia = 0
-	erros_dia = 0
-	atual = {}
+## Decides the whole queue of the day (who comes, who should enter, the flaws) and calls the first visitor.
+func start_day() -> void:
+	todays_visitors = GENERATOR.generate_day(rng, people, appearance_counts)
+	queue = todays_visitors.duplicate(true)
+	day_correct = 0
+	day_mistakes = 0
+	current_visitor = {}
 	if OS.is_debug_build():
-		_imprimir_fila()
-	chamar_proximo()
+		_print_queue()
+	call_next_visitor()
 
-func _imprimir_fila() -> void:
-	print("--- Dia %d (semente %d) ---" % [dia, semente])
-	for v in visitantes_do_dia:
-		print("  %s | %s | falhas: %s" % [v["identidade"]["nome"], "ENTRA" if v["deve_entrar"] else "NEGAR", v["falhas"]])
+func _print_queue() -> void:
+	print("--- Day %d (seed %d) ---" % [day, seed_value])
+	for visitor in todays_visitors:
+		var verdict := "TALK ONLY"
+		if visitor["requires_decision"]:
+			verdict = "ALLOW" if visitor["should_enter"] else "DENY"
+		print("  %s | %s | flaws: %s%s" % [visitor["name"], verdict, visitor["flaws"], " | THREAT" if visitor["is_threat"] else ""])
 
-func tem_proximo_dia() -> bool:
-	return dia < DADOS.DIAS_TOTAL
+func has_next_day() -> bool:
+	return day < GAME_DATA.TOTAL_DAYS
 
-func proximo_dia() -> void:
-	dia += 1
+func advance_day() -> void:
+	day += 1
 
-func chamar_proximo() -> void:
-	if fila.is_empty():
-		atual = {}
-		aguardando_decisao = false
-		fila_vazia.emit()
+func call_next_visitor() -> void:
+	if queue.is_empty():
+		current_visitor = {}
+		awaiting_decision = false
+		queue_emptied.emit()
 		return
-	atual = fila.pop_front()
-	numero_visitante += 1
-	aguardando_decisao = true
-	visitante_chegou.emit(atual)
+	current_visitor = queue.pop_front()
+	visitor_number += 1
+	awaiting_decision = current_visitor["requires_decision"]
+	visitor_arrived.emit(current_visitor)
 
-func decidir(liberar: bool) -> void:
-	if not aguardando_decisao or atual.is_empty():
+func decide(allow: bool) -> void:
+	if not awaiting_decision or current_visitor.is_empty():
 		return
-	aguardando_decisao = false
-	var correta: bool = liberar == atual["deve_entrar"]
-	if correta:
-		acertos += 1
-		acertos_dia += 1
+	awaiting_decision = false
+	var was_correct: bool = allow == current_visitor["should_enter"]
+	if was_correct:
+		total_correct += 1
+		day_correct += 1
 	else:
-		erros += 1
-		erros_dia += 1
-	decisao_registrada.emit(liberar, correta)
+		total_mistakes += 1
+		day_mistakes += 1
+	decision_recorded.emit(allow, was_correct)
 
-## Índices dos e-mails já recebidos (do mais novo para o mais antigo).
-func emails_visiveis() -> Array:
-	var r: Array = []
-	for i in range(DADOS.EMAILS.size() - 1, -1, -1):
-		if DADOS.EMAILS[i]["dia"] <= dia:
-			r.append(i)
-	return r
+## Indices (into GAME_DATA.EMAILS) of the e-mails received so far, newest first.
+func visible_email_indices() -> Array:
+	var indices: Array = []
+	for i in range(GAME_DATA.EMAILS.size() - 1, -1, -1):
+		if GAME_DATA.EMAILS[i]["day"] <= day:
+			indices.append(i)
+	return indices
 
-func email_lido(i: int) -> bool:
-	return _emails_lidos.has(i)
+func is_email_read(index: int) -> bool:
+	return _read_email_indices.has(index)
 
-func ler_email(i: int) -> void:
-	if not _emails_lidos.has(i):
-		_emails_lidos.append(i)
+func mark_email_read(index: int) -> void:
+	if not _read_email_indices.has(index):
+		_read_email_indices.append(index)
 
-func novos_emails() -> int:
-	var n := 0
-	for i in emails_visiveis():
-		if not email_lido(i):
-			n += 1
-	return n
+func unread_email_count() -> int:
+	var count := 0
+	for index in visible_email_indices():
+		if not is_email_read(index):
+			count += 1
+	return count
