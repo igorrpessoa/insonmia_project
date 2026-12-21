@@ -28,67 +28,73 @@ const FLAW_TYPES := ["id", "birth_date", "job_title", "photo"]
 ##               e.g. {1: 1, 2: 1, 4: 3} = first on days 1 and 2, third on day 4, random on day 3.
 ##   sprite      optional path of the character's art (e.g. "res://art/guard.png"), drawn in the booth
 ##               window. Without it, a generic silhouette is drawn. The booth window is 250x180 px.
-##   lines       dialogue, in the order the person appears: first appearance uses lines[0], the
-##               second lines[1], and so on (the last one repeats). Each line break inside a
-##               string starts a new sentence in the text box. No lines -> GENERIC_LINES.
+##   lines       dialogue by day: {"day_1": "...", "day_3": "..."}. A person with a line for a day
+##               ALWAYS shows up that day (besides the regulars and the random people) and says it.
+##               On days without a line (or with no "lines" at all) they use GENERIC_LINES, if they
+##               show up. Each line break inside a string starts a new sentence in the text box.
 ## photo.style: 0 short hair, 1 long hair, 2 bald.
 const PEOPLE := [
 	{"name": "Guarda Mike", "regular": true, "threat": false, "queue_position": {1: 1, 2: 1, 3: 1, 4: 1}, "sprite": "res://art/guard.png",
-		"lines": ["Boa noite garoto. Então você que é o novo guarda do turno da noite.
+		"lines": {"day_1": "Boa noite garoto. Então você que é o novo guarda do turno da noite.
 		Bem vindo! Relaxa, o trabalho aqui é uma moleza.
 		Confira os dados dos funcionários e aprove a entrada deles caso esteja tudo certo.
 		Se não, negue e mande-os embora. Mas fique esperto, tem muita gente que tenta entrar aqui sem a credenciais corretas.
 		Você pode conferir os dados usando o computador. Ali temos as informações de todos os funcionários.
 		Não tem muita gente passando por aqui por que é o turno da noite, então fique tranquilo.
 		Tenho certeza que você vai se dar bem. Nos falamos mais tarde.",
-		"Fala garoto.
+		"day_2": "Fala garoto.
 		Você ouviu aqueles barulhos ontem? Eu jurava ter ouvido um estrondo vindo do prédio principal.
 		Eu até hoje não sei o que esse pessoal faz tanto lá dentro durante a noite.
 		Mas não sou pago pra isso não é mesmo?
 		Continue o bom trabalho! Nos vemos depois.",
-		"Boa noite. Desculpe o desanimo, mas não dormi nada esta noite.
+		"day_3": "Boa noite. Desculpe o desanimo, mas não dormi nada esta noite.
 		Eu estou tendo esses pesadelos esquisitos. Pessoas morrendo, gente gritando.
 		Parece que a cada dia que venho pra cá eles pioram. Eu preciso arrumar outro emprego.
 		Espero que esteja bem garoto. Acho que vocês jovens são mais resistentes a esse tipo de coisa.
 		Vou te dar uma dica. Não fique aqui até mais tarde. Coisas esquisitas costumam acontecer.
 		Espero te ajudar. Nos vemos amanhã.",
-		"Fuja. Fuja. Fuja. Fuja.
+		"day_4": "Fuja. Fuja. Fuja. Fuja.
 		A sua hora logo vai chegar.
 		Não consigo mais. Não vou conseguir.
 		Você tem que nos salvar!
-		Por favor..."]},
-	{"name": "Ethan Walker", "job_title": "Analista de TI", "birth_date": "03/11/1991", "photo": {"skin": "c68a5e", "hair": "111111", "style": 0}, "regular": true, "threat": false,
-		"lines": ["Fala chefia. Vim atualizar os servidores.
+		Por favor..."}},
+	{"name": "Ethan Walker", "job_title": "Analista de TI", "birth_date": "03/11/1991", "photo": {"skin": "c68a5e", "hair": "111111", "style": 0}, "regular": true, "threat": false, "sprite": "res://art/ethan.png",
+		"lines": {"day_1": "Fala chefia. Vim atualizar os servidores.
 		Você é novo por aqui? O outro cara já me conhecia. Era gente boa, mas meio esquisito.
-		Não foi por nada que acabou daquele jeito.", 
-		"Boa noite! Os servidores cairam, DE NOVO.
+		Não foi por nada que acabou daquele jeito.",
+		"day_2": "Boa noite! Os servidores cairam, DE NOVO.
 		Sabe como é né, eles não vivem sem mim!",
-		"Fala amigão!
+		"day_3": "Fala amigão!
 		Ouviu os rumores? Dizem que CEO enlouqueceu e se suicidou ontem.
 		Esse prédio me dá arrepios, mas trabalho é trabalho não é mesmo.",
-		"Opa boa noite.
+		"day_4": "Opa boa noite.
 		Vim pro meu último dia. Consegui um emprego em outra empresa! Eles pagam menos, mas pelo menos é de dia.
 		Eu confesso que não aguentava mais trabalhar aqui.
-		Quer uma dica? Saia enquanto é tempo. Já vi muita gente ter um fim trágico por esses corredores."]},
+		Quer uma dica? Saia enquanto é tempo. Já vi muita gente ter um fim trágico por esses corredores."}},
 	{"name": "Olivia Smith", "job_title": "Auxiliar de Logística", "birth_date": "22/08/1979", "photo": {"skin": "e0b48c", "hair": "9a9a9a", "style": 2}, "regular": true, "threat": false,
-		"lines": ["Olá boa noite! Eu sou a Olivia, muito prazer! 
+		"lines": {"day_1": "Olá boa noite! Eu sou a Olivia, muito prazer!
 		Esqueci uma pasta com uns documentos importantes na minha mesa.
-		Tem como liberar pra mim?", 
-		"Boa noite. Eu de novo!
-		Me chamaram pra resolver os problemas com uma carga. Muito estranho, nunca tinham me chamado tão tarde assim."]},
-	{"name": "Ana Williams", "job_title": "Técnica de Manutenção", "birth_date": "29/02/1988", "photo": {"skin": "8a5a3c", "hair": "111111", "style": 1}},
+		Tem como liberar pra mim?",
+		"day_2": "Boa noite. Eu de novo!
+		Me chamaram pra resolver os problemas com uma carga. Muito estranho, nunca tinham me chamado tão tarde assim."}},
+	{"name": "Ana Williams", "job_title": "Técnica de Manutenção", "birth_date": "29/02/1988", "photo": {"skin": "8a5a3c", "hair": "111111", "style": 1},
+	"lines": {"day_2": "Por favor me deixe entrar.
+	Eu não tenho documentos aqui mas eu preciso entrar. Você precisa confiar em mim!
+	A vida de muitas pessoas dependem disso!"}
+	 },
 	{"name": "Paul Jackson", "job_title": "Analista Financeiro", "birth_date": "17/09/1993", "photo": {"skin": "f0c8a0", "hair": "d9b36a", "style": 0},
-	"threat": true, "lines":["Olá, boa noite.
-	Eu fui chamado de última hora.","Deixe me entrar. Eu preciso entrar.",
-	"Eu estou aqui pra te ajudar. Você não vê isso?",
-	"HA HA HA HA HA HA HA"]},
+	"threat": true, "lines": {"day_1": "Olá, boa noite.
+	Eu fui chamado de última hora.",
+	"day_2": "Deixe me entrar. Eu preciso entrar.",
+	"day_3": "Eu estou aqui pra te ajudar. Você não vê isso?",
+	"day_4": "HA HA HA HA HA HA HA"}},
 	{"name": "Bruno Miller", "job_title": "Gerente de Operações", "birth_date": "09/07/1975", "photo": {"skin": "d9a37a", "hair": "9a9a9a", "style": 0}},
 	{"name": "Sonia Stone", "job_title": "Recursos Humanos", "birth_date": "14/12/1982", "photo": {"skin": "b97a56", "hair": "8a3a1a", "style": 1}},
 	{"name": "Leticia Cox", "job_title": "Analista de Compras", "birth_date": "03/03/1996", "photo": {"skin": "f0c8a0", "hair": "b02a1a", "style": 1}},
 	{"name": "Anderson Ray", "job_title": "Almoxarife", "birth_date": "25/10/1969", "photo": {"skin": "c68a5e", "hair": "9a9a9a", "style": 2}},
 	{"name": "Camila Goodman", "job_title": "Advogada", "birth_date": "18/06/1990", "photo": {"skin": "d9a37a", "hair": "5a3418", "style": 1}},
 	{"name": "Giorgio Giovana", "job_title": "Reparos Gerais", "birth_date": "16/04/1985", "photo": {"skin": "8a5a3c", "hair": "111111", "style": 0},
-	"lines": ["Olá boa noite. Estou aqui para fazer alguns reparos noturnos. Prometo que consigo consertar qualquer coisa!"]},
+	"lines": {"day_1": "Olá boa noite. Estou aqui para fazer alguns reparos noturnos. Prometo que consigo consertar qualquer coisa!"}},
 	{"name": "Vera Lacerda", "job_title": "Assistente Adm.", "birth_date": "30/09/1972", "photo": {"skin": "e0b48c", "hair": "e8e8e8", "style": 1}},
 	{"name": "Heitor Gomes", "job_title": "Engenheiro de Dados", "birth_date": "11/04/1998", "photo": {"skin": "c68a5e", "hair": "5a3418", "style": 0}},
 	{"name": "Júlia Matos", "job_title": "Estagiária de TI", "birth_date": "21/07/2001", "photo": {"skin": "f0c8a0", "hair": "8a3a1a", "style": 1}},
@@ -150,10 +156,11 @@ const DOCUMENTS := [
 
 ## E-mails appear in the inbox from the given day on.
 const EMAILS := [
-	{"day": 1, "from": "gerencia@empresa", "subject": "Procedimento", "body": "Confira a identidade de todos que chegarem: ID, cargo, data de nascimento e foto. Qualquer divergência com o cadastro: negar a entrada."},
-	{"day": 1, "from": "ti@empresa", "subject": "Novo cadastro", "body": "O cadastro foi atualizado. Os IDs agora seguem o padrão letra + 3 números + 2 letras, como K482QX. Qualquer outro formato é inválido."},
-	{"day": 2, "from": "seguranca@empresa", "subject": "Alerta", "body": "Houve tentativas de entrada com documentos adulterados: datas impossíveis, como 31/04 ou 29/02 em ano comum, e cargos trocados."},
-	{"day": 2, "from": "(desconhecido)", "subject": "(sem assunto)", "body": "Ela já esteve aí antes. Não abra a porta para quem pedir o Arquivo."},
-	{"day": 3, "from": "gerencia@empresa", "subject": "Último dia", "body": "Deve passar mais gente que o normal. Não relaxe com os rostos conhecidos: até eles podem chegar com documentos errados."},
+	{"day": 1, "from": "rh@bti.com", "subject": "Bem vindo!", "body": "Bem vindo Patrick! Temos o orgulho de ter você no nosso time! Estamos muito felizes com a sua chegada e esperamos que você se saia super bem. Tenha um ótimo dia. :)"},
+	{"day": 1, "from": "gerencia@bti.com", "subject": "Procedimento", "body": "Confira a identidade de todos que chegarem: ID e cargo. Qualquer divergência entre os dados, negue a entrada. Fique de olho nos emails, podem conter informações importantes sobre a entrada de alguns funcionários. Atenciosamente."},
+	{"day": 1, "from": "ti@bti.com", "subject": "Novo cadastro", "body": "O cadastro foi atualizado. Os IDs agora seguem o padrão letra + 3 números + 2 letras, como K482QX. Qualquer outro formato é inválido."},
+	{"day": 2, "from": "seguranca@bti.com", "subject": "Alerta", "body": "Houve tentativas de entrada com documentos adulterados: datas impossíveis, como 31/04 ou 29/02 em ano comum, e cargos trocados."},
+	{"day": 2, "from": "(desconhecido)", "subject": "(sem assunto)", "body": "Deixe-a entrar. Talvez ela seja a nossa única esperança."},
+	{"day": 3, "from": "gerencia@bti.com", "subject": "Último dia", "body": "Deve passar mais gente que o normal. Não relaxe com os rostos conhecidos: até eles podem chegar com documentos errados."},
 	{"day": 3, "from": "(desconhecido)", "subject": "(sem assunto)", "body": "Eles sabem quando você erra."},
 ]

@@ -25,8 +25,6 @@ var employees: Array = []
 var todays_visitors: Array = []
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
-## How many times each person has appeared so far (name -> count). Drives sequential dialogue.
-var appearance_counts: Dictionary = {}
 var _read_email_indices: Array = []
 
 func _ready() -> void:
@@ -45,7 +43,6 @@ func new_game(new_seed := 0) -> void:
 	total_mistakes = 0
 	day_correct = 0
 	day_mistakes = 0
-	appearance_counts = {}
 	_read_email_indices.clear()
 	if new_seed == 0:
 		rng.randomize()
@@ -57,7 +54,7 @@ func new_game(new_seed := 0) -> void:
 
 ## Decides the whole queue of the day (who comes, who should enter, the flaws) and calls the first visitor.
 func start_day() -> void:
-	todays_visitors = GENERATOR.generate_day(rng, people, appearance_counts, day)
+	todays_visitors = GENERATOR.generate_day(rng, people, day)
 	queue = todays_visitors.duplicate(true)
 	day_correct = 0
 	day_mistakes = 0

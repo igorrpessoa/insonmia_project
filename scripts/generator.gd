@@ -140,15 +140,17 @@ static func pick_random(rng: RandomNumberGenerator, items: Array) -> String:
 	return items[rng.randi_range(0, items.size() - 1)]
 
 ## Decides, right at the start of the day: who shows up, who should be let in, what is wrong
-## with each forged ID and in which order they arrive. appearance_counts (name -> times seen so far)
-## is updated, so each person's dialogue advances every time they appear.
-static func generate_day(rng: RandomNumberGenerator, people: Array, appearance_counts: Dictionary, day: int) -> Array:
-	var regulars: Array = people.filter(func(person: Dictionary) -> bool: return person.get("regular", false))
+## with each forged ID and in which order they arrive.
+## Who shows up: the regulars, everyone with a line for this day ("day_N" in "lines"), and
+## RANDOM_VISITORS_MIN..MAX random people from the rest of the roster.
+static func generate_day(rng: RandomNumberGenerator, people: Array, day: int) -> Array:
+	var always_today: Array = people.filter(func(person: Dictionary) -> bool:
+		return person.get("regular", false) or (person.get("can_visit", true) and not line_for_day(person, day).is_empty()))
 	var pool: Array = people.filter(func(person: Dictionary) -> bool:
-		return person.get("can_visit", true) and not person.get("regular", false))
+		return person.get("can_visit", true) and not always_today.has(person))
 	shuffle(rng, pool)
 	var random_count := rng.randi_range(GAME_DATA.RANDOM_VISITORS_MIN, GAME_DATA.RANDOM_VISITORS_MAX)
-	var chosen: Array = regulars + pool.slice(0, mini(random_count, pool.size()))
+	var chosen: Array = always_today + pool.slice(0, mini(random_count, pool.size()))
 
 	# Threats must always be denied; everyone else with an ID card is a coin flip.
 	var should_enter: Array = []
@@ -164,7 +166,7 @@ static func generate_day(rng: RandomNumberGenerator, people: Array, appearance_c
 
 	var queue: Array = []
 	for i in chosen.size():
-		queue.append(_create_visitor(rng, chosen[i], should_enter[i], appearance_counts, day))
+		queue.append(_create_visitor(rng, chosen[i], should_enter[i], day))
 	shuffle(rng, queue)
 	_apply_fixed_positions(queue)
 	return queue
@@ -233,11 +235,11 @@ static func _ensure_both_outcomes(rng: RandomNumberGenerator, chosen: Array, sho
 		if not others.is_empty():
 			should_enter[others[rng.randi_range(0, others.size() - 1)]] = false
 
-static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, should_enter: bool, appearance_counts: Dictionary, day: int) -> Dictionary:
+static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, should_enter: bool, day: int) -> Dictionary:
 	var name: String = person["name"]
 	var visitor := {
 		"name": name,
-		"dialogue": _pick_dialogue(rng, person, appearance_counts),
+		"dialogue": _pick_dialogue(rng, person, day),
 		"requires_decision": has_identity(person),
 		"should_enter": false,
 		"flaws": [],
@@ -279,13 +281,17 @@ static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, shou
 	visitor["outcome_if_denied"] = pick_random(rng, denied_outcomes).replace("{name}", name)
 	return visitor
 
-## People with their own lines say them in order (one entry per appearance; the last one repeats).
-## Everyone else gets a random generic line.
-static func _pick_dialogue(rng: RandomNumberGenerator, person: Dictionary, appearance_counts: Dictionary) -> String:
-	var name: String = person["name"]
-	var lines: Array = person.get("lines", [])
-	if lines.is_empty():
-		return pick_random(rng, GAME_DATA.GENERIC_LINES).replace("{name}", name)
-	var times_seen: int = appearance_counts.get(name, 0)
-	appearance_counts[name] = times_seen + 1
-	return lines[mini(times_seen, lines.size() - 1)]
+## The person's line for the given day ("day_N" in their "lines"), or "" if they have none that day.
+static func line_for_day(person: Dictionary, day: int) -> String:
+	var lines = person.get("lines", {})
+	if not (lines is Dictionary):
+		push_warning("%s: \"lines\" must be a map like {\"day_1\": \"...\"}; ignoring it" % person["name"])
+		return ""
+	return str(lines.get("day_%d" % day, ""))
+
+## A person with a line for today says it; otherwise they get a random generic line.
+static func _pick_dialogue(rng: RandomNumberGenerator, person: Dictionary, day: int) -> String:
+	var line := line_for_day(person, day)
+	if not line.is_empty():
+		return line
+	return pick_random(rng, GAME_DATA.GENERIC_LINES).replace("{name}", person["name"])

@@ -26,7 +26,8 @@ so decisions only become possible after everything was read. A blinking arrow me
 
 ## Days and visitors
 - **4 days** (`TOTAL_DAYS` in `scripts/data/game_data.gd`).
-- Every day the **regulars** show up (people with `"regular": true`), plus 2 to 4 random people from the roster.
+- Every day the **regulars** show up (people with `"regular": true`), everyone with a line for that day
+  (see below), plus 2 to 4 random people from the rest of the roster.
 - At the start of each day the whole queue is decided: who comes, who should be let in, and what is wrong with each forged ID.
 - A person with `"threat": true` **always** has an incorrect field when they show up (they must be denied).
 - Everyone else has a 50% chance of being valid. Someone who must be denied has 1 or 2 **flaws**:
@@ -41,8 +42,8 @@ so decisions only become possible after everything was read. A blinking arrow me
   (`FADE_SECONDS` in `scripts/game.gd`).
 - A person **without** `job_title`, `birth_date` and `photo` (like "Guarda Mike") has no ID card and is not in the
   database: they only talk, then leave when you press a button. They need no decision and do not count in the score.
-- Dialogue (`"lines"`) is played **in order of appearance**: the first time a person shows up they say `lines[0]`,
-  the second time `lines[1]`, and so on (the last line repeats). People without lines get a generic one.
+- Dialogue (`"lines"`) is **by day**: `{"day_1": "...", "day_3": "..."}`. A person with a line for a day **always**
+  shows up that day and says it. On days without a line they use a generic one (if they are drawn).
 - IDs follow letter + 3 digits + 2 letters (e.g. `K482QX`) and are generated for every new game.
 - In debug builds the day's queue is printed to the Output panel. `GameState.new_game(12345)` replays a game with a fixed seed.
 
