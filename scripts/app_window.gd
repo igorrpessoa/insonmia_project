@@ -134,7 +134,8 @@ func _desktop_mouse() -> Vector2:
 func _create_title_button(title_bar: Control, color: Color, right_margin: float, on_click: Callable) -> ColorRect:
 	var button := ColorRect.new()
 	button.color = color
-	button.set_anchor_and_offset(SIDE_LEFT, 1.0, -right_margin)
+	# push_opposite = true: otherwise Godot refuses a left anchor (1.0) past the right one (0.0).
+	button.set_anchor_and_offset(SIDE_LEFT, 1.0, -right_margin, true)
 	button.set_anchor_and_offset(SIDE_RIGHT, 1.0, -right_margin + 10.0)
 	button.offset_top = 1
 	button.offset_bottom = 11
@@ -163,7 +164,8 @@ func _place_handle_on_axis(handle: Control, edge: int, start_side: Side, end_sid
 		handle.set_anchor_and_offset(end_side, 1.0, -half)
 	else:
 		var anchor := 0.0 if edge == -1 else 1.0
-		handle.set_anchor_and_offset(start_side, anchor, -half)
+		# push_opposite = true: otherwise Godot refuses a start anchor (1.0) past the end one (0.0).
+		handle.set_anchor_and_offset(start_side, anchor, -half, true)
 		handle.set_anchor_and_offset(end_side, anchor, half)
 
 func _on_resize_handle_input(event: InputEvent, edges: Vector2i) -> void:
