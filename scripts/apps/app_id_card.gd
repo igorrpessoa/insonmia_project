@@ -13,8 +13,11 @@ func build(window_size: Vector2) -> void:
 	add_child(_photo)
 
 	_fields_label = Label.new()
-	_fields_label.position = Vector2(64, 4)
-	_fields_label.size = Vector2(window_size.x - 68, window_size.y - 6)
+	# Fills the space to the right of the photo.
+	_fields_label.offset_left = 64
+	_fields_label.offset_top = 4
+	_fields_label.set_anchor_and_offset(SIDE_RIGHT, 1.0, -4.0)
+	_fields_label.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -2.0)
 	_fields_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fields_label.add_theme_constant_override("line_spacing", 0)
 	add_child(_fields_label)

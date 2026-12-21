@@ -18,14 +18,19 @@ func build(window_size: Vector2) -> void:
 
 	_filter_field = LineEdit.new()
 	_filter_field.placeholder_text = "Filtrar..."
-	_filter_field.position = Vector2(2, 2)
-	_filter_field.size = Vector2(window_size.x - 4, FILTER_HEIGHT)
+	# Full width at the top.
+	_filter_field.offset_left = 2
+	_filter_field.offset_top = 2
+	_filter_field.offset_bottom = 2 + FILTER_HEIGHT
+	_filter_field.set_anchor_and_offset(SIDE_RIGHT, 1.0, -2.0)
 	_filter_field.text_changed.connect(_fill_table)
 	add_child(_filter_field)
 
 	_tree = Tree.new()
-	_tree.position = Vector2(0, FILTER_HEIGHT + 6)
-	_tree.size = Vector2(window_size.x, window_size.y - FILTER_HEIGHT - 6)
+	# Fills the rest of the window; the job title column takes the extra width.
+	_tree.offset_top = FILTER_HEIGHT + 6
+	_tree.set_anchor_and_offset(SIDE_RIGHT, 1.0, 0.0)
+	_tree.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	_tree.columns = COLUMN_TITLES.size()
 	_tree.column_titles_visible = true
 	_tree.hide_root = true

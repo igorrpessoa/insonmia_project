@@ -1,6 +1,6 @@
 class_name Computer
 extends CanvasLayer
-## The computer desktop. Each icon opens a window that can be moved, overlapped and closed.
+## The computer desktop. Each icon opens a window that can be moved, resized, maximized, overlapped and closed.
 ## The apps themselves are listed in scripts/apps/registry.gd.
 
 signal exited
@@ -89,10 +89,12 @@ func open_app(app_id: String) -> void:
 		push_warning("App is not registered: " + app_id)
 		return
 	var window := AppWindow.new()
-	window.build(app["name"], app["size"])
+	window.build(app["name"], app["size"], app.get("min_size", AppWindow.DEFAULT_MIN_SIZE))
 	var app_content = app["script"].new()
-	app_content.build(window.content.size)
+	app_content.build(window.content_size())
 	window.content.add_child(app_content)
+	# The app fills the window and follows it when the window is resized or maximized.
+	app_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var cascade_step := _open_windows.size()
 	var position_in_desktop := Vector2(_windows_start_x + 8 * cascade_step, 10 + 10 * cascade_step)
 	position_in_desktop.x = minf(position_in_desktop.x, _desktop_area.size.x - window.size.x)

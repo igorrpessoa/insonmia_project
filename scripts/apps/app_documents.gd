@@ -24,7 +24,9 @@ func build(window_size: Vector2) -> void:
 		})
 
 	_file_list = ItemList.new()
-	_file_list.size = Vector2(FILE_LIST_WIDTH, window_size.y)
+	# Fixed width on the left, full height.
+	_file_list.offset_right = FILE_LIST_WIDTH
+	_file_list.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	for file in _files:
 		_file_list.add_item(file["name"])
 	_file_list.item_selected.connect(_on_file_selected)
@@ -32,8 +34,11 @@ func build(window_size: Vector2) -> void:
 
 	var viewer_x := FILE_LIST_WIDTH + 6
 	_text_label = Label.new()
-	_text_label.position = Vector2(viewer_x, 2)
-	_text_label.size = Vector2(window_size.x - viewer_x - 4, window_size.y - 4)
+	# Fills the rest of the window.
+	_text_label.offset_left = viewer_x
+	_text_label.offset_top = 2
+	_text_label.set_anchor_and_offset(SIDE_RIGHT, 1.0, -4.0)
+	_text_label.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -2.0)
 	_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text_label.add_theme_constant_override("line_spacing", 0)
 	add_child(_text_label)

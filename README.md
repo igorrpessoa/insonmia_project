@@ -15,6 +15,9 @@ Click the **monitor** (or the card) to open the computer and check the ID agains
 **ID, job title, birth date and photo**. Then click **LIBERAR** (allow) or **NEGAR** (deny).
 A red dot on the monitor means unread e-mail. After the last visitor of the day, press a button to start the next day.
 
+The computer windows work like normal programs: drag the title bar to move, drag an edge or corner to
+resize, and click the square button (or double-click the title bar) to maximize to the whole desktop and back.
+
 ### Reading dialogue
 Every line break in a piece of dialogue starts a new sentence, and the text box starts over.
 The sentence is typed out normally. **Press any button** (mouse or keyboard, except ESC) to show it
@@ -66,11 +69,12 @@ Settings: **Fullscreen** (F11 anywhere), **Window size** (exact multiples of 480
 
 ## Adding an app
 1. Copy `scripts/apps/app_template.gd` to `scripts/apps/app_<name>.gd` and build the content in `build(window_size)`.
+   Lay it out with anchors, so it follows the window when the player resizes or maximizes it.
    (`refresh()` is optional and runs every time the computer opens.)
-2. Add one entry to `APPS` in `scripts/apps/registry.gd` (id, icon, name, size, color, script).
+2. Add one entry to `APPS` in `scripts/apps/registry.gd` (id, icon, name, size, color, script; `min_size` is optional).
 3. Put the icon in `res://art/` and set its path in the entry's `icon` field.
 
-The icon appears by itself, and the window can already be moved, overlapped and closed.
+The icon appears by itself, and the window can already be moved, resized, maximized, overlapped and closed.
 
 ## Project structure
 - `scripts/game.gd`: the booth (window, ID card, monitor, buttons, input)

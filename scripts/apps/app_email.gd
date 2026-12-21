@@ -12,14 +12,19 @@ var _email_indices: Array = []
 func build(window_size: Vector2) -> void:
 	size = window_size
 	_message_list = ItemList.new()
-	_message_list.size = Vector2(MESSAGE_LIST_WIDTH, window_size.y)
+	# Fixed width on the left, full height.
+	_message_list.offset_right = MESSAGE_LIST_WIDTH
+	_message_list.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	_message_list.item_selected.connect(_on_message_selected)
 	add_child(_message_list)
 
 	var body_x := MESSAGE_LIST_WIDTH + 6
 	_body_label = Label.new()
-	_body_label.position = Vector2(body_x, 2)
-	_body_label.size = Vector2(window_size.x - body_x - 4, window_size.y - 4)
+	# Fills the rest of the window.
+	_body_label.offset_left = body_x
+	_body_label.offset_top = 2
+	_body_label.set_anchor_and_offset(SIDE_RIGHT, 1.0, -4.0)
+	_body_label.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -2.0)
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body_label.add_theme_constant_override("line_spacing", 0)
 	add_child(_body_label)
