@@ -36,7 +36,7 @@ so decisions only become possible after everything was read. A blinking arrow me
 - Visitors **fade in** when they arrive (the dialogue starts once they are fully visible) and **fade out** when they
   leave: right after a decision, or when a talk-only visitor is dismissed. Decisions are blocked during the fade-in
   (`FADE_SECONDS` in `scripts/game.gd`).
-- A person **without** `job_title`, `birth_date` and `photo` (like "Guarda John") has no ID card and is not in the
+- A person **without** `job_title`, `birth_date` and `photo` (like "Guarda Mike") has no ID card and is not in the
   database: they only talk, then leave when you press a button. They need no decision and do not count in the score.
 - Dialogue (`"lines"`) is played **in order of appearance**: the first time a person shows up they say `lines[0]`,
   the second time `lines[1]`, and so on (the last line repeats). People without lines get a generic one.
@@ -58,7 +58,7 @@ Settings: **Fullscreen** (F11 anywhere), **Window size** (exact multiples of 480
 
 ## Art
 - Character art: set `"sprite": "res://art/<file>.png"` on a person in `scripts/data/game_data.gd`. It is drawn at its
-  real size, centered at the bottom of the booth window (120x120 px), and fades in/out like the silhouette. Without a
+  real size, centered at the bottom of the booth window (250x180 px), and fades in/out like the silhouette. Without a
   sprite, a generic silhouette is drawn.
 - `res://art/wallpaper.png`: computer wallpaper, screen sized (480x270; the bottom 16 px are under the taskbar).
 - App icons: the path of each one is the `icon` field in `scripts/apps/registry.gd`. Any size works.

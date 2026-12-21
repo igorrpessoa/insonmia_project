@@ -27,19 +27,20 @@ const FLAW_TYPES := ["id", "birth_date", "job_title", "photo"]
 ##               listed first here keeps it and the other takes the nearest free spot.
 ##               e.g. {1: 1, 2: 1, 4: 3} = first on days 1 and 2, third on day 4, random on day 3.
 ##   sprite      optional path of the character's art (e.g. "res://art/guard.png"), drawn in the booth
-##               window. Without it, a generic silhouette is drawn. The booth window is 120x120 px.
+##               window. Without it, a generic silhouette is drawn. The booth window is 250x180 px.
 ##   lines       dialogue, in the order the person appears: first appearance uses lines[0], the
 ##               second lines[1], and so on (the last one repeats). Each line break inside a
 ##               string starts a new sentence in the text box. No lines -> GENERIC_LINES.
 ## photo.style: 0 short hair, 1 long hair, 2 bald.
 const PEOPLE := [
-	{"name": "Guarda John", "regular": true, "threat": false, "queue_position": {1: 1, 2: 1, 3: 1, 4: 1}, "sprite": "res://art/guard.png",
-		"lines": ["Boa noite garoto.
-		Bem vindo a guarita da UBI. Relaxa, o trabalho é uma moleza.
-		Valide as informações dos funcionários e deixe-os entrar. Caso as informações não estejam corretas, barre-os.
-		A gente não costuma ter muita gente passando por aqui por que é o turno da noite.
-		Tenho certeza que você vai se dar bem.
-		Nos falamos mais tarde.",
+	{"name": "Guarda Mike", "regular": true, "threat": false, "queue_position": {1: 1, 2: 1, 3: 1, 4: 1}, "sprite": "res://art/guard.png",
+		"lines": ["Boa noite garoto. Então você que é o novo guarda do turno da noite.
+		Bem vindo! Relaxa, o trabalho aqui é uma moleza.
+		Confira os dados dos funcionários e aprove a entrada deles caso esteja tudo certo.
+		Se não, negue e mande-os embora. Mas fique esperto, tem muita gente que tenta entrar aqui sem a credenciais corretas.
+		Você pode conferir os dados usando o computador. Ali temos as informações de todos os funcionários.
+		Não tem muita gente passando por aqui por que é o turno da noite, então fique tranquilo.
+		Tenho certeza que você vai se dar bem. Nos falamos mais tarde.",
 		"Fala garoto.
 		Você ouviu aqueles barulhos ontem? Eu jurava ter ouvido um estrondo vindo do prédio principal.
 		Eu até hoje não sei o que esse pessoal faz tanto lá dentro durante a noite.

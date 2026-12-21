@@ -6,14 +6,15 @@ const SCREEN := preload("res://scripts/screen.gd")
 const GAME_FONTS := preload("res://scripts/game_fonts.gd")
 const MAIN_MENU_SCENE := "res://menu.tscn"
 
-## The booth was drawn in 320x180. BOOTH_ORIGIN centers it on the current screen, leaving room around
-## it for new elements. Feel free to move the rectangles below.
-const BOOTH_ORIGIN := Vector2((SCREEN.WIDTH - 320) / 2, (SCREEN.HEIGHT - 180) / 2)
-const WINDOW_RECT := Rect2(10, 0, 120, 120)
-const ID_CARD_RECT := Rect2(150, 10, 84, 44)
-const MONITOR_RECT := Rect2(150, 62, 90, 56)
-const ALLOW_BUTTON_RECT := Rect2(256, 40, 56, 24)
-const DENY_BUTTON_RECT := Rect2(256, 76, 56, 24)
+## The booth is 432x180 (window on the left, card/monitor and buttons on the right). BOOTH_ORIGIN
+## centers it horizontally, 5 px below the top of the screen; the desk is drawn under the window,
+## above the text box. Feel free to move the rectangles below (they are relative to BOOTH_ORIGIN).
+const BOOTH_ORIGIN := Vector2((SCREEN.WIDTH - 432) / 2, 5)
+const WINDOW_RECT := Rect2(0, 0, 250, 180)
+const ID_CARD_RECT := Rect2(270, 70, 84, 44)
+const MONITOR_RECT := Rect2(270, 122, 90, 56)
+const ALLOW_BUTTON_RECT := Rect2(376, 100, 56, 24)
+const DENY_BUTTON_RECT := Rect2(376, 136, 56, 24)
 
 const MESSAGE_PAUSE_SECONDS := 2.5
 ## How long a visitor takes to fade in when they arrive and to fade out when they leave.
@@ -129,7 +130,7 @@ func _draw() -> void:
 	var visitor := GameState.current_visitor
 	var is_visitor_visible := not visitor.is_empty() and visitor_alpha > 0.0
 	draw_rect(Rect2(Vector2.ZERO, SCREEN.SIZE), Color("14141c"))
-	draw_rect(Rect2(0, BOOTH_ORIGIN.y + 120, SCREEN.WIDTH, 20), Color("2a2018"))  # desk
+	draw_rect(Rect2(0, BOOTH_ORIGIN.y + WINDOW_RECT.end.y, SCREEN.WIDTH, 20), Color("2a2018"))  # desk
 	draw_set_transform(BOOTH_ORIGIN)
 
 	# Window and visitor
