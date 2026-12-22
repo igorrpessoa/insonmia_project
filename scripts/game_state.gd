@@ -26,6 +26,8 @@ var todays_visitors: Array = []
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 var _read_email_indices: Array = []
+## Names of the password-protected documents the player already opened.
+var _unlocked_documents: Array = []
 
 func _ready() -> void:
 	new_game()
@@ -44,6 +46,7 @@ func new_game(new_seed := 0) -> void:
 	day_correct = 0
 	day_mistakes = 0
 	_read_email_indices.clear()
+	_unlocked_documents.clear()
 	if new_seed == 0:
 		rng.randomize()
 	else:
@@ -64,15 +67,20 @@ func start_day() -> void:
 	call_next_visitor()
 
 func _print_queue() -> void:
-	print("--- Day %d (seed %d) ---" % [day, seed_value])
+	print("--- Day %d, %s (seed %d) ---" % [day, current_date(), seed_value])
 	for position in todays_visitors.size():
 		var visitor: Dictionary = todays_visitors[position]
 		var verdict := "TALK ONLY"
 		if visitor["requires_decision"]:
 			verdict = "ALLOW" if visitor["should_enter"] else "DENY"
-		print("  #%d %s | %s | flaws: %s%s%s" % [position + 1, visitor["name"], verdict, visitor["flaws"],
+		print("  #%d %s | %s | flaws: %s%s%s%s" % [position + 1, visitor["name"], verdict, visitor["flaws"],
+			" | RULE: %s" % visitor["broken_rule"] if not str(visitor.get("broken_rule", "")).is_empty() else "",
 			" | THREAT" if visitor["is_threat"] else "",
 			" | fixed at %d" % visitor["queue_position"] if visitor["queue_position"] > 0 else ""])
+
+## Today's in-game date, "DD/MM/YYYY" (FIRST_DAY_DATE on day 1).
+func current_date() -> String:
+	return GENERATOR.date_for_day(day)
 
 func has_next_day() -> bool:
 	return day < GAME_DATA.TOTAL_DAYS
@@ -125,3 +133,10 @@ func unread_email_count() -> int:
 		if not is_email_read(index):
 			count += 1
 	return count
+
+func is_document_unlocked(document_name: String) -> bool:
+	return _unlocked_documents.has(document_name)
+
+func unlock_document(document_name: String) -> void:
+	if not _unlocked_documents.has(document_name):
+		_unlocked_documents.append(document_name)

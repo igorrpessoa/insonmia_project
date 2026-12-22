@@ -16,6 +16,8 @@ const ID_CARD_APP_ID := "id_card"
 var _desktop_area: Control
 var _open_windows := {}  # app id -> AppWindow
 var _day_label: Label
+## Today's date, like a system clock, next to the "Sair" button.
+var _date_label: Label
 var _last_seen_visitor_number := 0
 var _windows_start_x := 76.0
 
@@ -61,11 +63,16 @@ func _ready() -> void:
 	background.add_child(taskbar)
 	_day_label = _create_label("Dia 1", Vector2(4, 2))
 	taskbar.add_child(_day_label)
+	_date_label = _create_label("", Vector2(SCREEN.WIDTH - 136, 2))
+	_date_label.size = Vector2(84, 12)
+	_date_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	taskbar.add_child(_date_label)
 	taskbar.add_child(_create_button("Sair", Vector2(SCREEN.WIDTH - 46, 2), Vector2(42, 12), Color("5a1f1f"), close))
 
 func open() -> void:
 	visible = true
 	_day_label.text = "Dia %d" % GameState.day
+	_date_label.text = GameState.current_date()
 	for window in _open_windows.values():
 		var app_content = (window as AppWindow).content.get_child(0)
 		if app_content.has_method("refresh"):

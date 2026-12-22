@@ -1,6 +1,7 @@
 class_name AppIdCard
 extends Control
-## ID card presented by the current visitor: photo, name, ID, job title and birth date.
+## ID card presented by the current visitor: photo, name, ID and job title.
+## The birth date is NOT on the card: it only exists in the employee database.
 
 var _photo: Portrait
 var _fields_label: Label
@@ -31,4 +32,4 @@ func refresh() -> void:
 		return
 	var identity: Dictionary = visitor["identity"]
 	_photo.set_photo(identity["photo"])
-	_fields_label.text = "Nome: %s\nID: %s\nCargo: %s\nNasc.: %s" % [identity["name"], identity["id"], identity["job_title"], identity["birth_date"]]
+	_fields_label.text = "Nome: %s\nID: %s\nCargo: %s" % [identity["name"], identity["id"], identity["job_title"]]

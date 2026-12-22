@@ -3,6 +3,7 @@ extends Control
 ## E-mail app: an inbox that receives new messages every day.
 
 const GAME_DATA := preload("res://scripts/data/game_data.gd")
+const GENERATOR := preload("res://scripts/generator.gd")
 const MESSAGE_LIST_WIDTH := 108
 
 var _message_list: ItemList
@@ -50,4 +51,4 @@ func _on_message_selected(list_position: int) -> void:
 	var email: Dictionary = GAME_DATA.EMAILS[email_index]
 	GameState.mark_email_read(email_index)
 	_message_list.set_item_text(list_position, _list_caption(email_index))
-	_body_label.text = "De: %s\nDia %d\n\n%s" % [email["from"], email["day"], email["body"]]
+	_body_label.text = "De: %s\nData: %s\n\n%s" % [email["from"], GENERATOR.date_for_day(email["day"]), email["body"]]

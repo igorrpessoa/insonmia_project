@@ -56,39 +56,6 @@ static func generate_people(rng: RandomNumberGenerator) -> Array:
 		people.append(person)
 	return people
 
-# --- Dates -------------------------------------------------------------------------
-static func is_leap_year(year: int) -> bool:
-	return (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
-
-## Checks a "DD/MM/YYYY" string against the real calendar.
-static func is_valid_date(text: String) -> bool:
-	var parts := text.split("/")
-	if parts.size() != 3 or not (parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int()):
-		return false
-	var day := int(parts[0])
-	var month := int(parts[1])
-	var year := int(parts[2])
-	if year < 1 or month < 1 or month > 12 or day < 1:
-		return false
-	var days_in_month := [31, 29 if is_leap_year(year) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-	return day <= int(days_in_month[month - 1])
-
-## A date that does not exist (31/04, 30/02, 29/02 in a common year, month 13...).
-static func generate_impossible_date(rng: RandomNumberGenerator, birth_date: String) -> String:
-	var day := int(birth_date.get_slice("/", 0))
-	var month := int(birth_date.get_slice("/", 1))
-	var year := int(birth_date.get_slice("/", 2))
-	var candidates: Array = []
-	for short_month in [4, 6, 9, 11]:
-		candidates.append("31/%02d/%04d" % [short_month, year])
-	candidates.append("30/02/%04d" % year)
-	candidates.append("31/02/%04d" % year)
-	candidates.append("29/02/%04d" % year)  # only survives the filter below in a common year
-	candidates.append("%02d/13/%04d" % [day, year])
-	candidates.append("32/%02d/%04d" % [month, year])
-	candidates = candidates.filter(func(candidate: String) -> bool: return not is_valid_date(candidate))
-	return candidates[rng.randi_range(0, candidates.size() - 1)]
-
 # --- Flaws (what makes an ID incorrect) --------------------------------------------
 ## 70%: swaps a single character (format stays valid). 30%: breaks the format.
 static func mutate_id(rng: RandomNumberGenerator, id: String) -> String:
@@ -139,37 +106,129 @@ static func shuffle(rng: RandomNumberGenerator, items: Array) -> void:
 static func pick_random(rng: RandomNumberGenerator, items: Array) -> String:
 	return items[rng.randi_range(0, items.size() - 1)]
 
-## Decides, right at the start of the day: who shows up, who should be let in, what is wrong
-## with each forged ID and in which order they arrive.
-## Who shows up: the regulars, everyone with a line for this day ("day_N" in "lines"), and
-## RANDOM_VISITORS_MIN..MAX random people from the rest of the roster.
+## Decides, right at the start of the day: who shows up, whose ID card is correct, what is wrong
+## with each forged ID, who should be let in and in which order they arrive.
+## Who shows up: the regulars, everyone with a line for this day ("day_N" in "lines"), a blocked
+## person on the day their rule starts, and RANDOM_VISITORS_MIN..MAX random people from the rest.
+## Who should enter: a correct ID card AND no broken rule (RULES in game_data.gd). Threats never.
 static func generate_day(rng: RandomNumberGenerator, people: Array, day: int) -> Array:
 	var always_today: Array = people.filter(func(person: Dictionary) -> bool:
-		return person.get("regular", false) or (person.get("can_visit", true) and not line_for_day(person, day).is_empty()))
+		return person.get("regular", false) or (person.get("can_visit", true) \
+			and (not line_for_day(person, day).is_empty() or _is_blocked_from_today(person, day))))
 	var pool: Array = people.filter(func(person: Dictionary) -> bool:
 		return person.get("can_visit", true) and not always_today.has(person))
 	shuffle(rng, pool)
 	var random_count := rng.randi_range(GAME_DATA.RANDOM_VISITORS_MIN, GAME_DATA.RANDOM_VISITORS_MAX)
 	var chosen: Array = always_today + pool.slice(0, mini(random_count, pool.size()))
 
-	# Threats must always be denied; everyone else with an ID card is a coin flip.
-	var should_enter: Array = []
-	var flippable_indices: Array = []
-	for i in chosen.size():
-		var person: Dictionary = chosen[i]
-		if not has_identity(person) or person.get("threat", false):
-			should_enter.append(false)
-		else:
-			should_enter.append(rng.randf() < GAME_DATA.ENTRY_CHANCE)
-			flippable_indices.append(i)
-	_ensure_both_outcomes(rng, chosen, should_enter, flippable_indices)
+	# Threats always carry an incorrect ID; for everyone else with an ID card it is a coin flip.
+	var id_is_valid: Array = []
+	for person in chosen:
+		id_is_valid.append(has_identity(person) and not person.get("threat", false) and rng.randf() < GAME_DATA.ENTRY_CHANCE)
+	_ensure_rules_are_tested(rng, chosen, id_is_valid, day)
+	_ensure_both_outcomes(rng, chosen, id_is_valid, day)
 
 	var queue: Array = []
 	for i in chosen.size():
-		queue.append(_create_visitor(rng, chosen[i], should_enter[i], day))
+		queue.append(_create_visitor(rng, chosen[i], id_is_valid[i], day))
 	shuffle(rng, queue)
 	_apply_fixed_positions(queue)
+	_apply_scripted_queue(rng, queue, people, day)
 	return queue
+
+# --- Dates -----------------------------------------------------------------------------
+## The in-game date of a day ("DD/MM/YYYY"): day 1 is FIRST_DAY_DATE, each day after is the next one.
+static func date_for_day(day: int) -> String:
+	var first := parse_date(GAME_DATA.FIRST_DAY_DATE)
+	var unix_time := Time.get_unix_time_from_datetime_dict({"year": first.z, "month": first.y, "day": first.x, "hour": 12})
+	var date := Time.get_datetime_dict_from_unix_time(unix_time + (day - 1) * 86400)
+	return "%02d/%02d/%04d" % [date["day"], date["month"], date["year"]]
+
+## "DD/MM/YYYY" -> Vector3i(day, month, year).
+static func parse_date(text: String) -> Vector3i:
+	var parts := text.split("/")
+	return Vector3i(int(parts[0]), int(parts[1]), int(parts[2]))
+
+## Age in whole years on the given date.
+static func age_on(birth_date: String, date: String) -> int:
+	var birth := parse_date(birth_date)
+	var today := parse_date(date)
+	var age := today.z - birth.z
+	if today.y < birth.y or (today.y == birth.y and today.x < birth.x):
+		age -= 1
+	return age
+
+# --- Rules (from the e-mails) -------------------------------------------------------------
+static func _is_rule_active(rule: Dictionary, day: int) -> bool:
+	if rule.has("from_day"):
+		return day >= int(rule["from_day"])
+	return (rule.get("days", []) as Array).has(day)
+
+## Does this person break the rule? (Only meaningful while the rule is active.)
+static func _breaks_rule(person: Dictionary, rule: Dictionary, day: int) -> bool:
+	match rule["type"]:
+		"blocked_person":
+			return person["name"] == rule["name"]
+		"only_job_titles":
+			return not (rule["job_titles"] as Array).has(person["job_title"])
+		"max_age":
+			return age_on(person["birth_date"], date_for_day(day)) > int(rule["max_age"])
+	push_warning("Unknown rule type: %s" % rule["type"])
+	return false
+
+## The first active rule this person breaks on the given day ({} if none). People without an
+## ID card are never checked.
+static func broken_rule(person: Dictionary, day: int) -> Dictionary:
+	if not has_identity(person):
+		return {}
+	for rule in GAME_DATA.RULES:
+		if _is_rule_active(rule, day) and _breaks_rule(person, rule, day):
+			return rule
+	return {}
+
+static func _is_blocked_from_today(person: Dictionary, day: int) -> bool:
+	return GAME_DATA.RULES.any(func(rule: Dictionary) -> bool:
+		return rule["type"] == "blocked_person" and rule["name"] == person["name"] and int(rule["from_day"]) == day)
+
+static func _should_enter(person: Dictionary, id_is_valid: bool, day: int) -> bool:
+	return has_identity(person) and id_is_valid and not person.get("threat", false) and broken_rule(person, day).is_empty()
+
+## For every rule active today: if someone breaks it, at least one of them gets a correct ID card,
+## so the only reason to deny them is the rule.
+static func _ensure_rules_are_tested(rng: RandomNumberGenerator, chosen: Array, id_is_valid: Array, day: int) -> void:
+	for rule in GAME_DATA.RULES:
+		if not _is_rule_active(rule, day):
+			continue
+		var breakers: Array = []
+		for i in chosen.size():
+			var person: Dictionary = chosen[i]
+			if has_identity(person) and not person.get("threat", false) and _breaks_rule(person, rule, day):
+				breakers.append(i)
+		if not breakers.is_empty() and not breakers.any(func(i: int) -> bool: return id_is_valid[i]):
+			id_is_valid[breakers[rng.randi_range(0, breakers.size() - 1)]] = true
+
+## Fixed slots of the day (SCRIPTED_QUEUE in game_data.gd): picks a fitting visitor for each one,
+## gives them a correct ID card or one with exactly one flaw, and moves them to that position.
+static func _apply_scripted_queue(rng: RandomNumberGenerator, queue: Array, people: Array, day: int) -> void:
+	var slots: Array = (GAME_DATA.SCRIPTED_QUEUE.get(day, []) as Array).duplicate()
+	slots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["position"] < b["position"])
+	var placed: Array = []  # names already put in a scripted slot
+	for slot in slots:
+		var candidates: Array = queue.filter(func(visitor: Dictionary) -> bool:
+			var person: Dictionary = people[visitor["roster_index"]]
+			return visitor["requires_decision"] and not visitor["is_threat"] and visitor["queue_position"] <= 0 \
+				and not placed.has(visitor["name"]) and broken_rule(person, day).is_empty())
+		if candidates.is_empty():
+			push_warning("Day %d: nobody fits the scripted slot at position %d" % [day, slot["position"]])
+			continue
+		var chosen_visitor: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+		var person: Dictionary = people[chosen_visitor["roster_index"]]
+		var flaw_types: Array = slot.get("flaws", [])
+		var visitor := _create_visitor(rng, person, slot["valid"], day, flaw_types)
+		visitor["dialogue"] = chosen_visitor["dialogue"]
+		queue.erase(chosen_visitor)
+		queue.insert(clampi(int(slot["position"]) - 1, 0, queue.size()), visitor)
+		placed.append(visitor["name"])
 
 ## Where this person must stand in the queue on the given day (1 = first, 3 = third...),
 ## or 0 if they have no fixed position that day. In game_data.gd it is a map {day: position}.
@@ -218,24 +277,27 @@ static func _nearest_free_slot(slots: Array, wanted_slot: int) -> int:
 	return -1
 
 ## Every day has at least one person who should enter and one who should not
-## (only counting people who actually need a decision).
-static func _ensure_both_outcomes(rng: RandomNumberGenerator, chosen: Array, should_enter: Array, flippable_indices: Array) -> void:
-	var deciding_indices: Array = []
+## (only counting people who actually need a decision). Only ID cards are flipped: someone who
+## breaks a rule can never be made to "should enter".
+static func _ensure_both_outcomes(rng: RandomNumberGenerator, chosen: Array, id_is_valid: Array, day: int) -> void:
+	var deciding: Array = []
 	for i in chosen.size():
 		if has_identity(chosen[i]):
-			deciding_indices.append(i)
-	if deciding_indices.is_empty() or flippable_indices.is_empty():
-		return
+			deciding.append(i)
+	var enters := func(i: int) -> bool: return _should_enter(chosen[i], id_is_valid[i], day)
 	var flipped_index := -1
-	if not deciding_indices.any(func(i: int) -> bool: return should_enter[i]):
-		flipped_index = flippable_indices[rng.randi_range(0, flippable_indices.size() - 1)]
-		should_enter[flipped_index] = true
-	if not deciding_indices.any(func(i: int) -> bool: return not should_enter[i]):
-		var others: Array = flippable_indices.filter(func(i: int) -> bool: return i != flipped_index)
+	if not deciding.any(enters):
+		var can_enter: Array = deciding.filter(func(i: int) -> bool: return _should_enter(chosen[i], true, day))
+		if not can_enter.is_empty():
+			flipped_index = can_enter[rng.randi_range(0, can_enter.size() - 1)]
+			id_is_valid[flipped_index] = true
+	if deciding.all(enters):
+		var others: Array = deciding.filter(func(i: int) -> bool: return i != flipped_index)
 		if not others.is_empty():
-			should_enter[others[rng.randi_range(0, others.size() - 1)]] = false
+			id_is_valid[others[rng.randi_range(0, others.size() - 1)]] = false
 
-static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, should_enter: bool, day: int) -> Dictionary:
+## forced_flaw_types: when given (and the ID is incorrect), the card gets exactly one flaw from it.
+static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, id_is_valid: bool, day: int, forced_flaw_types: Array = []) -> Dictionary:
 	var name: String = person["name"]
 	var visitor := {
 		"name": name,
@@ -248,37 +310,37 @@ static func _create_visitor(rng: RandomNumberGenerator, person: Dictionary, shou
 		"roster_index": person.get("roster_index", 0),
 		"sprite": person.get("sprite", ""),
 		"uncanny": false,
-		"outcome_if_allowed": "",
-		"outcome_if_denied": "",
+		"broken_rule": "",
 	}
 	if not has_identity(person):
 		return visitor
 
 	var identity := {
-		"name": name, "id": person["id"], "job_title": person["job_title"], "birth_date": person["birth_date"],
+		"name": name, "id": person["id"], "job_title": person["job_title"],
 		"photo": (person["photo"] as Dictionary).duplicate(true),
 	}
+	if person.get("threat", false):
+		id_is_valid = false
 	var flaws: Array = []
-	if not should_enter:
-		var flaw_types: Array = (GAME_DATA.FLAW_TYPES as Array).duplicate()
-		shuffle(rng, flaw_types)
-		var flaw_count := 2 if rng.randf() < GAME_DATA.TWO_FLAWS_CHANCE else 1
-		flaws = flaw_types.slice(0, mini(flaw_count, flaw_types.size()))
+	if not id_is_valid:
+		if not forced_flaw_types.is_empty():
+			flaws = [forced_flaw_types[rng.randi_range(0, forced_flaw_types.size() - 1)]]
+		else:
+			var flaw_types: Array = (GAME_DATA.FLAW_TYPES as Array).duplicate()
+			shuffle(rng, flaw_types)
+			var flaw_count := 2 if rng.randf() < GAME_DATA.TWO_FLAWS_CHANCE else 1
+			flaws = flaw_types.slice(0, mini(flaw_count, flaw_types.size()))
 		for flaw in flaws:
 			match flaw:
 				"id": identity["id"] = mutate_id(rng, person["id"])
-				"birth_date": identity["birth_date"] = generate_impossible_date(rng, person["birth_date"])
 				"job_title": identity["job_title"] = mutate_job_title(rng, person["job_title"])
 				"photo": identity["photo"] = mutate_photo(rng, person["photo"])
 
-	var allowed_outcomes: Array = GAME_DATA.OUTCOMES_ALLOWED_CORRECTLY if should_enter else GAME_DATA.OUTCOMES_ALLOWED_WRONGLY
-	var denied_outcomes: Array = GAME_DATA.OUTCOMES_DENIED_WRONGLY if should_enter else GAME_DATA.OUTCOMES_DENIED_CORRECTLY
 	visitor["identity"] = identity
-	visitor["should_enter"] = should_enter
+	visitor["should_enter"] = _should_enter(person, id_is_valid, day)
 	visitor["flaws"] = flaws
-	visitor["uncanny"] = (not should_enter) and rng.randf() < 0.3
-	visitor["outcome_if_allowed"] = pick_random(rng, allowed_outcomes).replace("{name}", name)
-	visitor["outcome_if_denied"] = pick_random(rng, denied_outcomes).replace("{name}", name)
+	visitor["broken_rule"] = str(broken_rule(person, day).get("type", ""))
+	visitor["uncanny"] = (not id_is_valid) and rng.randf() < 0.3
 	return visitor
 
 ## The person's line for the given day ("day_N" in their "lines"), or "" if they have none that day.

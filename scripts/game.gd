@@ -6,37 +6,69 @@ const SCREEN := preload("res://scripts/screen.gd")
 const GAME_FONTS := preload("res://scripts/game_fonts.gd")
 const MAIN_MENU_SCENE := "res://menu.tscn"
 
-## The booth is 432x180 (window on the left, card/monitor and buttons on the right). BOOTH_ORIGIN
+## The booth is 442x180 (window on the left, card/computer and buttons on the right). BOOTH_ORIGIN
 ## centers it horizontally, 5 px below the top of the screen; the desk is drawn under the window,
 ## above the text box. Feel free to move the rectangles below (they are relative to BOOTH_ORIGIN).
-const BOOTH_ORIGIN := Vector2((SCREEN.WIDTH - 432) / 2, 5)
+const BOOTH_ORIGIN := Vector2((SCREEN.WIDTH - 442) / 2, 5)
 const WINDOW_RECT := Rect2(0, 0, 250, 180)
-const ID_CARD_RECT := Rect2(270, 70, 84, 44)
-const MONITOR_RECT := Rect2(270, 122, 90, 56)
-const ALLOW_BUTTON_RECT := Rect2(376, 100, 56, 24)
-const DENY_BUTTON_RECT := Rect2(376, 136, 56, 24)
+const ID_CARD_RECT := Rect2(275, 50, 84, 44)
+const ALLOW_BUTTON_RECT := Rect2(386, 110, 56, 24)
+const DENY_BUTTON_RECT := Rect2(386, 146, 56, 24)
 
-const MESSAGE_PAUSE_SECONDS := 2.5
+## Computer art (monitor + stand + keyboard, 120x100), drawn with its top-left corner at PC_POSITION
+## so the keyboard rests on the desk. If you redraw it, update the two rects below: they are the
+## monitor (the clickable area) and its glass (the part that glows), both in booth coordinates
+## (PC_POSITION + the pixel position inside pc.png).
+const PC_TEXTURE_PATH := "res://art/pc.png"
+const PC_POSITION := Vector2(262, 102)
+const MONITOR_RECT := Rect2(267, 113, 105, 57)        # pc.png pixels (5, 11) to (109, 67)
+const MONITOR_GLASS_RECT := Rect2(271, 117, 97, 49)   # pc.png pixels (9, 15) to (105, 63)
+
+## Lights (see booth_lighting.gd), in booth coordinates. The lamp hangs from the ceiling.
+const LAMP_RECT := Rect2(292, -5, 24, 4)
+const LAMP_LIGHT_POSITION := Vector2(304, 20)
+const WINDOW_LIGHT_POSITION := Vector2(125, 75)
+
+## Quiet pause between the booth fading in and the first visitor of the day.
+const DAY_START_PAUSE_SECONDS := 1.0
+## Quiet pause after the last visitor of a day, before the booth fades to black.
+## (Fade and "Dia X" title timings are in day_transition.gd.)
+const DAY_END_PAUSE_SECONDS := 1.5
 ## How long a visitor takes to fade in when they arrive and to fade out when they leave.
 const FADE_SECONDS := 0.5
-## Pause after a talk-only visitor has faded out, before the next one arrives.
+## Pause after a visitor has faded out, before the next one arrives.
 const GAP_BETWEEN_VISITORS_SECONDS := 0.3
 
 enum Hotspot { NONE, WINDOW, ID_CARD, MONITOR, ALLOW_BUTTON, DENY_BUTTON }
 
 var text_display: TextDisplay
 var computer: Computer
-## True while something is happening that blocks decisions (outcome text, visitor leaving...).
+## True while something is happening that blocks decisions (visitor arriving or leaving, day change...).
 var is_busy := false
-## True after the last visitor of the day: the next press starts the next day.
-var is_day_over := false
 ## 0 = invisible, 1 = fully visible. Animated by _fade_visitor() and used when drawing the visitor.
 var visitor_alpha := 0.0
 var _fade_tween: Tween
-var _flicker_time_left := 0.0
 var _sprite_cache := {}  # path -> Texture2D (or null when the file does not exist)
+var _pc_texture: Texture2D
+var _lighting: BoothLighting
+## Things that give off light (monitor glass, lamp bulb) are drawn here, on a layer above the
+## darkness, so they are not darkened themselves.
+var _glow: Node2D
+var _day_transition: DayTransition
 
 func _ready() -> void:
+	if ResourceLoader.exists(PC_TEXTURE_PATH):
+		_pc_texture = load(PC_TEXTURE_PATH)
+	_lighting = BoothLighting.new()
+	add_child(_lighting)
+	_lighting.setup(BOOTH_ORIGIN + LAMP_LIGHT_POSITION, BOOTH_ORIGIN + MONITOR_GLASS_RECT.get_center(), BOOTH_ORIGIN + WINDOW_LIGHT_POSITION)
+	var glow_layer := CanvasLayer.new()
+	add_child(glow_layer)
+	_glow = Node2D.new()
+	_glow.position = BOOTH_ORIGIN
+	_glow.draw.connect(_draw_glow)
+	glow_layer.add_child(_glow)
+
 	text_display = TextDisplay.new()
 	add_child(text_display)
 	computer = Computer.new()
@@ -47,9 +79,19 @@ func _ready() -> void:
 	GameState.visitor_arrived.connect(_on_visitor_arrived)
 	GameState.decision_recorded.connect(_on_decision_recorded)
 	GameState.queue_emptied.connect(_on_queue_emptied)
+	_day_transition = DayTransition.new()
+	add_child(_day_transition)
+	_day_transition.set_black()
+	_begin_day()
+
+## Start of every day: on a black screen the big "Dia X" title shows up and goes away, the booth
+## fades in, and after a short quiet pause the first visitor arrives.
+func _begin_day() -> void:
 	is_busy = true
-	text_display.show_text("Dia %d. Turno da noite. A guarita está silenciosa." % GameState.day)
-	await get_tree().create_timer(MESSAGE_PAUSE_SECONDS, false).timeout
+	text_display.clear()
+	await _day_transition.show_day_title(GameState.day)
+	await _day_transition.fade_from_black()
+	await get_tree().create_timer(DAY_START_PAUSE_SECONDS, false).timeout
 	GameState.start_day()
 
 func _on_visitor_arrived(visitor: Dictionary) -> void:
@@ -64,34 +106,30 @@ func _on_visitor_arrived(visitor: Dictionary) -> void:
 	is_busy = false
 	text_display.show_text(visitor["dialogue"], not visitor["requires_decision"])
 
-func _on_decision_recorded(allowed: bool, _was_correct: bool) -> void:
+## After a decision the visitor just leaves (there is no narration of what happened).
+func _on_decision_recorded(_allowed: bool, _was_correct: bool) -> void:
 	is_busy = true
-	var visitor := GameState.current_visitor
-	_fade_visitor(0.0)  # the visitor leaves while the outcome text plays
-	text_display.show_text(visitor["outcome_if_allowed"] if allowed else visitor["outcome_if_denied"])
+	text_display.clear()
+	_fade_visitor(0.0)
 	queue_redraw()
-	await text_display.text_finished
-	await get_tree().create_timer(MESSAGE_PAUSE_SECONDS, false).timeout
+	await get_tree().create_timer(FADE_SECONDS + GAP_BETWEEN_VISITORS_SECONDS, false).timeout
 	GameState.call_next_visitor()
 
+## The last visitor left: after a quiet pause the booth fades to black and the next day starts by
+## itself (or, after the last day, the game goes back to the main menu).
 func _on_queue_emptied() -> void:
-	is_day_over = true
 	is_busy = true
-	var closing_line := "Algo entrou esta noite. Você ouve passos no andar de cima."
-	if GameState.day_mistakes == 0:
-		closing_line = "Ninguém passou pela porta que não devia. Por hoje."
-	var summary := "Fim do dia %d. Hoje: %d acertos e %d erros." % [GameState.day, GameState.day_correct, GameState.day_mistakes]
-	if not GameState.has_next_day():
-		summary = "Fim do dia %d, o último. Total: %d acertos e %d erros." % [GameState.day, GameState.total_correct, GameState.total_mistakes]
-	text_display.show_text(summary + "\n" + closing_line, true)
+	text_display.clear()
 	queue_redraw()
-
-func _start_next_day() -> void:
-	is_day_over = false
+	await get_tree().create_timer(DAY_END_PAUSE_SECONDS, false).timeout
+	await _day_transition.fade_to_black()
+	if computer.visible:
+		computer.close()
+	if not GameState.has_next_day():
+		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+		return
 	GameState.advance_day()
-	text_display.show_text("Dia %d. Chegou e-mail novo." % GameState.day)
-	await get_tree().create_timer(MESSAGE_PAUSE_SECONDS, false).timeout
-	GameState.start_day()
+	_begin_day()
 
 ## A visitor who only talks (no ID card, no decision) fades out and walks away.
 func _dismiss_talk_only_visitor() -> void:
@@ -118,19 +156,19 @@ func _sprite_for(visitor: Dictionary) -> Texture2D:
 		_sprite_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	return _sprite_cache[path]
 
-func _process(delta: float) -> void:
-	if _flicker_time_left <= 0.0 and randf() < 0.005:
-		_flicker_time_left = 0.12
-	_flicker_time_left = maxf(0.0, _flicker_time_left - delta)
+func _process(_delta: float) -> void:
 	queue_redraw()
+	_glow.queue_redraw()
 
 func _draw() -> void:
 	var font := GAME_FONTS.REGULAR
 	var mouse_position := get_local_mouse_position() - BOOTH_ORIGIN
 	var visitor := GameState.current_visitor
 	var is_visitor_visible := not visitor.is_empty() and visitor_alpha > 0.0
-	draw_rect(Rect2(Vector2.ZERO, SCREEN.SIZE), Color("14141c"))
-	draw_rect(Rect2(0, BOOTH_ORIGIN.y + WINDOW_RECT.end.y, SCREEN.WIDTH, 20), Color("2a2018"))  # desk
+	# Wall and desk. They are fairly light on purpose: the darkness (booth_lighting.gd) tones them down,
+	# and only what a light reaches keeps its color.
+	draw_rect(Rect2(Vector2.ZERO, SCREEN.SIZE), Color("4a4652"))
+	draw_rect(Rect2(0, BOOTH_ORIGIN.y + WINDOW_RECT.end.y, SCREEN.WIDTH, 20), Color("6a4a32"))  # desk
 	draw_set_transform(BOOTH_ORIGIN)
 
 	# Window and visitor
@@ -174,21 +212,31 @@ func _draw() -> void:
 			draw_string(font, text_origin + Vector2(0, 26), name_parts[1], HORIZONTAL_ALIGNMENT_LEFT, 48, GAME_FONTS.BASE_SIZE, ink)
 		draw_string(font, text_origin + Vector2(0, 37), identity["id"], HORIZONTAL_ALIGNMENT_LEFT, 48, GAME_FONTS.BASE_SIZE, ink)
 
-	# Monitor
-	draw_rect(MONITOR_RECT, Color("202028"))
-	draw_rect(MONITOR_RECT.grow(-4), Color("1d4a5a") if MONITOR_RECT.has_point(mouse_position) else Color("123440"))
-	draw_string(font, MONITOR_RECT.position + Vector2(0, 32), "COMPUTADOR", HORIZONTAL_ALIGNMENT_CENTER, MONITOR_RECT.size.x, GAME_FONTS.BASE_SIZE, Color(1, 1, 1, 0.7))
-	if GameState.unread_email_count() > 0:
-		draw_circle(MONITOR_RECT.position + Vector2(MONITOR_RECT.size.x - 7, 7), 3.0, Color("e03030"))
+	# Computer (its glowing glass is drawn in _draw_glow)
+	if _pc_texture:
+		draw_texture(_pc_texture, PC_POSITION)
+	else:
+		draw_rect(MONITOR_RECT, Color("424042"))
+
+	# Ceiling lamp (its bulb is drawn in _draw_glow)
+	draw_rect(Rect2(LAMP_RECT.get_center().x - 1, -BOOTH_ORIGIN.y, 2, LAMP_RECT.position.y + BOOTH_ORIGIN.y), Color("2a2a30"))
+	draw_rect(LAMP_RECT, Color("3a3a40"))
 
 	# Decision buttons
 	_draw_button(font, ALLOW_BUTTON_RECT, "LIBERAR", Color("1f4a2a"), mouse_position)
 	_draw_button(font, DENY_BUTTON_RECT, "NEGAR", Color("5a1f1f"), mouse_position)
 
-	# Flickering light
-	draw_set_transform(Vector2.ZERO)
-	if _flicker_time_left > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, SCREEN.SIZE), Color(0, 0, 0, 0.7))
+## Drawn above the darkness (booth coordinates): whatever gives off light.
+func _draw_glow() -> void:
+	var mouse_position := _glow.get_local_mouse_position()
+	# Monitor glass: a cold glow, brighter when the mouse is over the monitor.
+	var glass_color := Color("2a6a8a", 0.55) if MONITOR_RECT.has_point(mouse_position) else Color("1a4a62", 0.4)
+	_glow.draw_rect(MONITOR_GLASS_RECT, glass_color)
+	if GameState.unread_email_count() > 0:
+		_glow.draw_rect(Rect2(MONITOR_GLASS_RECT.end.x - 8, MONITOR_GLASS_RECT.position.y + 3, 5, 5), Color("e03030"))
+	# Lamp bulb: follows the flicker.
+	var bulb_color := Color("3a3a40").lerp(Color("ffe8b8"), _lighting.lamp_level)
+	_glow.draw_rect(Rect2(LAMP_RECT.position.x + 2, LAMP_RECT.end.y, LAMP_RECT.size.x - 4, 2), bulb_color)
 
 func _draw_button(font: Font, rect: Rect2, caption: String, color: Color, mouse_position: Vector2) -> void:
 	draw_rect(rect, color.lightened(0.2) if rect.has_point(mouse_position) else color)
@@ -227,13 +275,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	# or starts the next one. Only when all the text was read does the press do anything else.
 	if text_display.advance():
 		return
-	if is_day_over:
-		is_day_over = false
-		if GameState.has_next_day():
-			_start_next_day()
-		else:
-			get_tree().change_scene_to_file(MAIN_MENU_SCENE)
-		return
 	if is_busy:
 		return
 
@@ -243,9 +284,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Hotspot.MONITOR, Hotspot.ID_CARD:
 			computer.open()
 		Hotspot.WINDOW:
-			if visitor.is_empty():
-				text_display.show_text("Ninguém na janela.")
-			else:
+			# Clicking the window repeats what the visitor said (an empty window does nothing).
+			if not visitor.is_empty():
 				text_display.show_text(visitor["dialogue"], is_talk_only)
 		Hotspot.ALLOW_BUTTON:
 			GameState.decide(true)
